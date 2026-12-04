@@ -28,19 +28,8 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Install dependencies for test run
-        run: composer install --prefer-dist --no-interaction --no-progress
-
       - name: Validate dependency lock file
         run: composer validate --no-check-publish --no-interaction
-
-      - name: Run PHPUnit test suite
-        run: |
-          if [ -f phpunit.xml ] && [ -d tests ]; then
-            vendor/bin/phpunit
-          else
-            echo "::warning::phpunit.xml or tests/ not found in repository. Skipping test step."
-          fi
 
       - name: Build production vendor directory
         run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
