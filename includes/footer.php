@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+$appScriptVersion = (int) filemtime(__DIR__ . '/../js/app.js');
+
 $clientI18n = [
     'users' => __('Users'),
     'count' => __('Count'),
@@ -9,6 +11,7 @@ $clientI18n = [
     'value' => __('Entry'),
     'noData' => __('No statistics available for the selected period yet.'),
     'noKnownEntries' => __('No known entries for the selected period.'),
+    'lastAvailableData' => __('Last available data'),
     'loading' => __('Loading statistics...'),
     'errorLoad' => __('Unable to load statistics at the moment.'),
     'numberOfUsers' => __('Number of users'),
@@ -197,4 +200,4 @@ $clientI18n = [
 <script nonce="<?php echo htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8'); ?>" src="js/popper.min.js"></script>
 <script nonce="<?php echo htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8'); ?>" src="js/bootstrap.min.js"></script>
 <script nonce="<?php echo htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8'); ?>" src="js/chart.js"></script>
-<script nonce="<?php echo htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8'); ?>" src="js/app.js"></script>
+<script nonce="<?php echo htmlspecialchars($cspNonce, ENT_QUOTES, 'UTF-8'); ?>" src="js/app.js?v=<?php echo $appScriptVersion; ?>"></script>

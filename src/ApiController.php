@@ -152,6 +152,7 @@ class ApiController
             $realtimeLabel = $isIn
                 ? $tr('Tuned in per 30 minutes')
                 : $tr('Tuned out per 30 minutes');
+            $hourlyLabel = $inOutData['hourly']['usesRealtimeSamples'] ? $realtimeLabel : $tr('Users');
             $weeklyLabel = $isIn
                 ? $tr('Tuned in over the last 7 days')
                 : $tr('Tuned out over the last 7 days');
@@ -171,17 +172,10 @@ class ApiController
                     'pageUrl' => $reportType->pageUrl(),
                     'icon' => $reportType->iconClass(),
                     'defaultScale' => $reportType->defaultScale(),
+                    'defaultPeriod' => $reportType->resolvePeriod(),
                     'activeUsers' => $inOutData['activeUsers'],
                     'timestamp' => $inOutData['timestamp'],
                     'periods' => [
-                        'realtime' => [
-                            'label' => $tr('Today'),
-                            'datasetLabel' => $realtimeLabel,
-                            'xAxisLabel' => $tr('Hour of the day'),
-                            'yAxisLabel' => $realtimeLabel,
-                            'labels' => $inOutData['hourly']['labels'],
-                            'values' => $inOutData['hourly']['values'],
-                        ],
                         'minutes' => [
                             'label' => $tr('Last 30 Minutes'),
                             'datasetLabel' => $realtimeLabel,
@@ -189,6 +183,17 @@ class ApiController
                             'yAxisLabel' => $tr('Users'),
                             'labels' => $inOutData['minutes']['labels'],
                             'values' => $inOutData['minutes']['values'],
+                            'available' => $inOutData['minutes']['available'],
+                            'updatedAt' => $inOutData['minutes']['updatedAt'],
+                        ],
+                        'realtime' => [
+                            'label' => $tr('Today'),
+                            'datasetLabel' => $hourlyLabel,
+                            'xAxisLabel' => $tr('Hour of the day'),
+                            'yAxisLabel' => $tr('Users'),
+                            'labels' => $inOutData['hourly']['labels'],
+                            'values' => $inOutData['hourly']['values'],
+                            'available' => $inOutData['hourly']['available'],
                         ],
                         'weekly' => [
                             'label' => $tr('Last 7 Days'),
@@ -239,6 +244,7 @@ class ApiController
                 'pageUrl' => $reportType->pageUrl(),
                 'icon' => $reportType->iconClass(),
                 'defaultScale' => $reportType->defaultScale(),
+                'defaultPeriod' => $reportType->resolvePeriod(),
                 'aggregateLabel' => $aggregateLabel,
                 'timestamp' => time(),
                 'periods' => $reportData,

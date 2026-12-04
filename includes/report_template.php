@@ -28,6 +28,7 @@ $propertyId = (string) ($reportConfig['gaPropertyId'] ?? GA_PROPERTY_ID_GENERAL)
 $reportEnum = ReportType::tryFrom($typeId);
 $defaultScale = $reportEnum !== null ? $reportEnum->defaultScale() : 'logarithmic';
 $iconClass = $reportEnum !== null ? $reportEnum->iconClass() : 'bi-bar-chart-line';
+$initialPeriod = ($reportEnum ?? ReportType::Country)->resolvePeriod($_GET['period'] ?? null);
 
 $reportData = $analyticsService->getStandardReportData($typeId, $propertyId, 45, $cacheDir);
 $aggregateLabel = $reportEnum !== null && PublicReportFilter::usesAggregation($reportEnum) ? __('Other') : null;
@@ -61,7 +62,8 @@ $tabPeriods = [
 ];
 
 $todaySummary = $analyticsService->summarizePeriodRanking($tabPeriods['today']['data']);
-$todayEntries = SeoHelper::normalizeMapEntries($tabPeriods['today']['data'], $aggregateLabel);
+$initialSummary = $initialPeriod === 'today' ? $todaySummary : $analyticsService->summarizePeriodRanking($tabPeriods[$initialPeriod]['data']);
+$initialEntries = SeoHelper::normalizeMapEntries($tabPeriods[$initialPeriod]['data'], $aggregateLabel);
 
 $activeLang = (string) ($current_lang ?? 'de');
 $baseCanonicalUrl = (string) $reportConfig['canonicalUrl'];
@@ -125,9 +127,11 @@ $initialPayload = [
 <body>
     <?php require_once __DIR__ . '/nav.php'; ?>
 
-    <main class="container py-4 py-lg-5" id="spStandaloneReport" data-report-type="<?php echo htmlspecialchars($typeId, ENT_QUOTES, 'UTF-8'); ?>">
+    <main class="container py-4 py-lg-5" id="spStandaloneReport"
+          data-report-type="<?php echo htmlspecialchars($typeId, ENT_QUOTES, 'UTF-8'); ?>"
+          data-initial-period="<?php echo htmlspecialchars($initialPeriod, ENT_QUOTES, 'UTF-8'); ?>">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <a href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl('./?stat=' . rawurlencode($typeId), $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="sp-btn-ghost">
+            <a id="spBackToHub" href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl('./?stat=' . rawurlencode($typeId) . '&period=' . $initialPeriod, $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="sp-btn-ghost">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
                 <span><?php echo htmlspecialchars(__('Back to Statistics Hub'), ENT_QUOTES, 'UTF-8'); ?></span>
             </a>
@@ -156,7 +160,7 @@ $initialPayload = [
 
         <section class="sp-card sp-hub-shell">
             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3">
-                <h2 class="h5 mb-0" id="standaloneChartTitle"><?php echo htmlspecialchars($tabPeriods['today']['title'], ENT_QUOTES, 'UTF-8'); ?></h2>
+                <h2 class="h5 mb-0" id="standaloneChartTitle"><?php echo htmlspecialchars($tabPeriods[$initialPeriod]['title'], ENT_QUOTES, 'UTF-8'); ?></h2>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <div class="d-inline-flex gap-1" role="group" aria-label="<?php echo htmlspecialchars(__('Chart scale'), ENT_QUOTES, 'UTF-8'); ?>">
@@ -167,10 +171,10 @@ $initialPayload = [
                         <button type="button" class="sp-btn-ghost" data-limit-mode="15" aria-pressed="true"><?php echo htmlspecialchars(__('Top 15'), ENT_QUOTES, 'UTF-8'); ?></button>
                         <button type="button" class="sp-btn-ghost" data-limit-mode="0" aria-pressed="false"><?php echo htmlspecialchars(__('All entries'), ENT_QUOTES, 'UTF-8'); ?></button>
                     </div>
-                    <label class="d-inline-flex align-items-center gap-2 small">
-                        <input type="checkbox" id="standaloneHideUnknown" autocomplete="off" disabled>
+                    <button type="button" id="standaloneHideUnknown" class="sp-btn-ghost" aria-pressed="false" disabled>
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
                         <span><?php echo htmlspecialchars(__('Hide unknown entries'), ENT_QUOTES, 'UTF-8'); ?></span>
-                    </label>
+                    </button>
                     <div>
                         <label for="standaloneTableSearch" class="visually-hidden"><?php echo htmlspecialchars(__('Filter entries'), ENT_QUOTES, 'UTF-8'); ?></label>
                         <input type="search" id="standaloneTableSearch" class="sp-input" placeholder="<?php echo htmlspecialchars(__('Filter entries...'), ENT_QUOTES, 'UTF-8'); ?>">
@@ -180,7 +184,7 @@ $initialPayload = [
 
             <ul class="nav nav-tabs sp-tabs flex-nowrap overflow-auto mb-3" id="reportTabs" role="tablist">
                 <?php foreach ($tabPeriods as $key => $tab):
-                    $isActive = ($key === 'today');
+                    $isActive = ($key === $initialPeriod);
                 ?>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link<?php echo $isActive ? ' active' : ''; ?>"
@@ -199,20 +203,20 @@ $initialPayload = [
                 <div class="col-sm-4">
                     <div class="p-2 px-3 rounded-3 border" style="background: var(--sp-surface-elevated); border-color: var(--sp-border) !important;">
                         <div class="small" style="color: var(--sp-muted);"><?php echo htmlspecialchars(__('Total events'), ENT_QUOTES, 'UTF-8'); ?></div>
-                        <div class="fw-bold fs-5" style="color: var(--sp-heading);" id="reportStatTotal"><?php echo (int) $todaySummary['totalEvents']; ?></div>
+                        <div class="fw-bold fs-5" style="color: var(--sp-heading);" id="reportStatTotal"><?php echo (int) $initialSummary['totalEvents']; ?></div>
                     </div>
                 </div>
                 <div class="col-sm-4">
                     <div class="p-2 px-3 rounded-3 border" style="background: var(--sp-surface-elevated); border-color: var(--sp-border) !important;">
                         <div class="small" style="color: var(--sp-muted);"><?php echo htmlspecialchars(__('Unique entries'), ENT_QUOTES, 'UTF-8'); ?></div>
-                        <div class="fw-bold fs-5" style="color: var(--sp-heading);" id="reportStatUnique"><?php echo (int) $todaySummary['uniqueCount']; ?></div>
+                        <div class="fw-bold fs-5" style="color: var(--sp-heading);" id="reportStatUnique"><?php echo (int) $initialSummary['uniqueCount']; ?></div>
                     </div>
                 </div>
                 <div class="col-sm-4">
                     <div class="p-2 px-3 rounded-3 border" style="background: var(--sp-surface-elevated); border-color: var(--sp-border) !important;">
                         <div class="small" style="color: var(--sp-muted);"><?php echo htmlspecialchars(__('Top entry'), ENT_QUOTES, 'UTF-8'); ?></div>
                         <div class="fw-bold fs-5 text-truncate" style="color: var(--sp-accent);" id="reportStatTop">
-                            <?php echo $todaySummary['topItem'] !== null ? htmlspecialchars($todaySummary['topItem']['label'] . ' (' . $todaySummary['topItem']['count'] . ')', ENT_QUOTES, 'UTF-8') : '-'; ?>
+                            <?php echo $initialSummary['topItem'] !== null ? htmlspecialchars($initialSummary['topItem']['label'] . ' (' . $initialSummary['topItem']['count'] . ')', ENT_QUOTES, 'UTF-8') : '-'; ?>
                         </div>
                     </div>
                 </div>
@@ -243,8 +247,8 @@ $initialPayload = [
                             </thead>
                             <tbody id="standaloneRankingBody"><?php
                                 echo SeoHelper::renderRankingRowsHtml(
-                                    $todayEntries,
-                                    (int) $todaySummary['totalEvents'],
+                                    $initialEntries,
+                                    (int) $initialSummary['totalEvents'],
                                     __('No statistics available for the selected period yet.')
                                 );
                             ?></tbody>

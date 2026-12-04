@@ -609,6 +609,9 @@ msgstr "Pe primul loc"
 msgid "Loading statistics..."
 msgstr "Se încarcă statisticile..."
 
+msgid "Last available data"
+msgstr "Cele mai recente date disponibile"
+
 msgid "No known entries for the selected period."
 msgstr "Nu există intrări cunoscute pentru perioada selectată."
 

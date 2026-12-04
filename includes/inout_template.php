@@ -22,6 +22,7 @@ $type = (string) ($inoutConfig['type'] ?? 'in');
 $gaPropertyId = (string) ($inoutConfig['gaPropertyId'] ?? GA_PROPERTY_ID_INBOUND);
 $reportEnum = ReportType::tryFrom($type);
 $iconClass = $reportEnum !== null ? $reportEnum->iconClass() : 'bi-activity';
+$initialPeriod = ($reportEnum ?? ReportType::In)->resolvePeriod($_GET['period'] ?? null);
 
 $logger = Logger::createDefault();
 $analyticsClient = initializeAnalytics();
@@ -29,10 +30,8 @@ $analyticsService = new AnalyticsService($analyticsClient, $logger);
 
 $inOutData = $analyticsService->getInOutReportData($type, $gaPropertyId, $cacheDir, 45);
 $activeUsers = $inOutData['activeUsers'];
-$peakToday = $inOutData['hourly']['values'] !== [] ? max($inOutData['hourly']['values']) : 0;
+$peakToday = in_array(true, $inOutData['hourly']['available'], true) ? max($inOutData['hourly']['values']) : null;
 $sumWeekly = array_sum($inOutData['weekly']['values']);
-$sumHourly = array_sum($inOutData['hourly']['values']);
-$hourlyEntries = SeoHelper::normalizeSeriesEntries($inOutData['hourly']['labels'], $inOutData['hourly']['values']);
 
 $activeLang = (string) ($current_lang ?? 'de');
 $baseCanonicalUrl = (string) $inoutConfig['canonicalUrl'];
@@ -58,14 +57,6 @@ $initialInOutPayload = [
     'type' => $type,
     'activeUsers' => $activeUsers,
     'periods' => [
-        'realtime' => [
-            'label' => __('Today'),
-            'datasetLabel' => (string) $inoutConfig['chartLabels']['realtime'],
-            'xAxisLabel' => __('Hour of the day'),
-            'yAxisLabel' => (string) $inoutConfig['chartLabels']['realtimeY'],
-            'labels' => $inOutData['hourly']['labels'],
-            'values' => $inOutData['hourly']['values'],
-        ],
         'minutes' => [
             'label' => __('Last 30 Minutes'),
             'datasetLabel' => (string) $inoutConfig['chartLabels']['realtime'],
@@ -73,6 +64,17 @@ $initialInOutPayload = [
             'yAxisLabel' => __('Users'),
             'labels' => $inOutData['minutes']['labels'],
             'values' => $inOutData['minutes']['values'],
+            'available' => $inOutData['minutes']['available'],
+            'updatedAt' => $inOutData['minutes']['updatedAt'],
+        ],
+        'realtime' => [
+            'label' => __('Today'),
+            'datasetLabel' => $inOutData['hourly']['usesRealtimeSamples'] ? (string) $inoutConfig['chartLabels']['realtime'] : __('Users'),
+            'xAxisLabel' => __('Hour of the day'),
+            'yAxisLabel' => __('Users'),
+            'labels' => $inOutData['hourly']['labels'],
+            'values' => $inOutData['hourly']['values'],
+            'available' => $inOutData['hourly']['available'],
         ],
         'weekly' => [
             'label' => __('Last 7 Days'),
@@ -92,6 +94,8 @@ $initialInOutPayload = [
         ],
     ],
 ];
+$initialSeries = $initialInOutPayload['periods'][$initialPeriod];
+$initialEntries = SeoHelper::normalizeSeriesEntries($initialSeries['labels'], $initialSeries['values'], $initialSeries['available'] ?? null);
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo htmlspecialchars($activeLang, ENT_QUOTES, 'UTF-8'); ?>">
@@ -109,9 +113,11 @@ $initialInOutPayload = [
 <body>
     <?php require_once __DIR__ . '/nav.php'; ?>
 
-    <main class="container py-4 py-lg-5" id="spStandaloneInOut" data-inout-type="<?php echo htmlspecialchars($type, ENT_QUOTES, 'UTF-8'); ?>">
+    <main class="container py-4 py-lg-5" id="spStandaloneInOut"
+          data-inout-type="<?php echo htmlspecialchars($type, ENT_QUOTES, 'UTF-8'); ?>"
+          data-initial-period="<?php echo htmlspecialchars($initialPeriod, ENT_QUOTES, 'UTF-8'); ?>">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <a href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl('./?stat=' . rawurlencode($type), $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="sp-btn-ghost">
+            <a id="spBackToHub" href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl('./?stat=' . rawurlencode($type) . '&period=' . $initialPeriod, $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="sp-btn-ghost">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
                 <span><?php echo htmlspecialchars(__('Back to Statistics Hub'), ENT_QUOTES, 'UTF-8'); ?></span>
             </a>
@@ -155,7 +161,7 @@ $initialInOutPayload = [
                         <span><?php echo htmlspecialchars(__('Peak Today'), ENT_QUOTES, 'UTF-8'); ?></span>
                         <i class="bi bi-graph-up" aria-hidden="true"></i>
                     </div>
-                    <div class="sp-kpi-value" id="inoutPeakToday"><?php echo (int) $peakToday; ?></div>
+                    <div class="sp-kpi-value" id="inoutPeakToday"><?php echo $peakToday ?? '–'; ?></div>
                     <div class="sp-kpi-sub"><?php echo htmlspecialchars(__('Highest hourly value recorded today'), ENT_QUOTES, 'UTF-8'); ?></div>
                 </div>
             </div>
@@ -173,31 +179,25 @@ $initialInOutPayload = [
 
         <section class="sp-card sp-hub-shell">
             <ul class="nav nav-tabs sp-tabs flex-nowrap overflow-auto mb-3" id="inoutTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active" data-inout-period="realtime" type="button" role="tab" aria-selected="true">
-                        <?php echo htmlspecialchars(__('Today'), ENT_QUOTES, 'UTF-8'); ?>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" data-inout-period="minutes" type="button" role="tab" aria-selected="false">
-                        <?php echo htmlspecialchars(__('Last 30 Minutes'), ENT_QUOTES, 'UTF-8'); ?>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" data-inout-period="weekly" type="button" role="tab" aria-selected="false">
-                        <?php echo htmlspecialchars(__('Last 7 Days'), ENT_QUOTES, 'UTF-8'); ?>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" data-inout-period="monthly" type="button" role="tab" aria-selected="false">
-                        <?php echo htmlspecialchars(__('Last 30 Days'), ENT_QUOTES, 'UTF-8'); ?>
-                    </button>
-                </li>
+                <?php foreach ($initialInOutPayload['periods'] as $period => $series): ?>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link<?php echo $period === $initialPeriod ? ' active' : ''; ?>"
+                                data-inout-period="<?php echo htmlspecialchars($period, ENT_QUOTES, 'UTF-8'); ?>"
+                                type="button" role="tab" aria-selected="<?php echo $period === $initialPeriod ? 'true' : 'false'; ?>">
+                            <?php echo htmlspecialchars($series['label'], ENT_QUOTES, 'UTF-8'); ?>
+                        </button>
+                    </li>
+                <?php endforeach; ?>
             </ul>
+            <p id="standaloneInOutStale" role="status" class="small text-body-secondary mb-3 d-none"></p>
 
             <div class="row g-4 align-items-stretch">
                 <div class="col-lg-8">
                     <div class="sp-chart-box h-100 d-flex flex-column justify-content-center">
+                        <div id="standaloneInOutEmpty" class="sp-empty-state d-none">
+                            <i class="bi bi-graph-up fs-2 mb-2" aria-hidden="true"></i>
+                            <p class="mb-0"><?php echo htmlspecialchars(__('No statistics available for the selected period yet.'), ENT_QUOTES, 'UTF-8'); ?></p>
+                        </div>
                         <canvas id="standaloneInOutChart"></canvas>
                     </div>
                 </div>
@@ -208,15 +208,15 @@ $initialInOutPayload = [
                             <caption id="inoutTableCaption"><?php echo htmlspecialchars((string) $inoutConfig['headerTitle'], ENT_QUOTES, 'UTF-8'); ?></caption>
                             <thead>
                                 <tr>
-                                    <th scope="col" id="inoutTimeColHeader"><?php echo htmlspecialchars(__('Hour of the day'), ENT_QUOTES, 'UTF-8'); ?></th>
+                                    <th scope="col" id="inoutTimeColHeader"><?php echo htmlspecialchars($initialSeries['xAxisLabel'], ENT_QUOTES, 'UTF-8'); ?></th>
                                     <th scope="col" class="text-end"><?php echo htmlspecialchars(__('Users'), ENT_QUOTES, 'UTF-8'); ?></th>
                                     <th scope="col"><?php echo htmlspecialchars(__('Share'), ENT_QUOTES, 'UTF-8'); ?></th>
                                 </tr>
                             </thead>
                             <tbody id="standaloneInOutBody"><?php
                                 echo SeoHelper::renderRankingRowsHtml(
-                                    $hourlyEntries,
-                                    (int) $sumHourly,
+                                    $initialEntries,
+                                    (int) array_sum(array_column($initialEntries, 'count')),
                                     __('No statistics available for the selected period yet.')
                                 );
                             ?></tbody>

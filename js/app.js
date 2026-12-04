@@ -9,6 +9,7 @@
         value: "Entry",
         noData: "No statistics available for the selected period yet.",
         noKnownEntries: "No known entries for the selected period.",
+        lastAvailableData: "Last available data",
         loading: "Loading statistics...",
         errorLoad: "Unable to load statistics at the moment.",
         numberOfUsers: "Number of users",
@@ -846,6 +847,63 @@
         };
     }
 
+    function getTimeSeriesView(period) {
+        var labels = period ? period.labels || [] : [];
+        var counts = period ? period.values || [] : [];
+        var entries = [];
+        var total = 0;
+        var peak = null;
+        var values = labels.map(function (label, index) {
+            if (period.available && !period.available[index]) return null;
+
+            var count = Number(counts[index] || 0);
+            entries.push({ rank: entries.length + 1, label: String(label), count: count });
+            total += count;
+            peak = peak === null ? count : Math.max(peak, count);
+            return count;
+        });
+
+        return { labels: labels, values: values, entries: entries, total: total, peak: peak };
+    }
+
+    function showSeriesFreshness(message, period) {
+        if (!message) return;
+
+        var timestamp = period && period.updatedAt;
+        var stale = Number.isFinite(timestamp) && timestamp > 0 && Date.now() - timestamp * 1000 > 90 * 1000;
+        message.classList.toggle("d-none", !stale);
+        message.textContent = stale ? i18n.lastAvailableData + " · " + new Date(timestamp * 1000).toLocaleString() : "";
+    }
+
+    function isPressed(button) {
+        return button && button.getAttribute("aria-pressed") === "true";
+    }
+
+    function bindUnknownFilter(button, onChange) {
+        if (!button) return;
+
+        button.setAttribute("aria-pressed", "false");
+        button.addEventListener("click", function () {
+            button.setAttribute("aria-pressed", isPressed(button) ? "false" : "true");
+            onChange();
+        });
+    }
+
+    function syncStandalonePeriod(period) {
+        if (!window.history || !window.history.replaceState) return;
+
+        var url = new URL(window.location.href);
+        url.searchParams.set("period", period);
+        window.history.replaceState({}, "", url.toString());
+
+        var backLink = document.getElementById("spBackToHub");
+        if (backLink) {
+            var backUrl = new URL(backLink.href);
+            backUrl.searchParams.set("period", period);
+            backLink.href = backUrl.toString();
+        }
+    }
+
     function initCountdownController() {
         var countdownEl = document.getElementById("countdown");
         if (!countdownEl) return;
@@ -936,7 +994,8 @@
         var periodGroup = document.getElementById("hubPeriodGroup");
         var dimControls = document.getElementById("hubDimensionControls");
         var searchInput = document.getElementById("hubTableSearch");
-        var hideUnknownInput = document.getElementById("hubHideUnknown");
+        var hideUnknownButton = document.getElementById("hubHideUnknown");
+        var seriesFreshness = document.getElementById("hubSeriesStale");
         var loadingOverlay = document.getElementById("hubLoadingOverlay");
         var emptyBox = document.getElementById("hubChartEmpty");
         var emptyMessage = document.getElementById("hubEmptyMessage");
@@ -1009,10 +1068,10 @@
                 });
             } else {
                 var labelsMap = {
-                    today: periodGroup.getAttribute("data-lbl-today") || "Today",
-                    yesterday: periodGroup.getAttribute("data-lbl-yesterday") || "Yesterday",
-                    "7days": periodGroup.getAttribute("data-lbl-7days") || "7d",
-                    "30days": periodGroup.getAttribute("data-lbl-30days") || "30d"
+                    today: periodGroup.getAttribute("data-lbl-today") || i18n.today,
+                    yesterday: periodGroup.getAttribute("data-lbl-yesterday") || i18n.yesterday,
+                    "7days": periodGroup.getAttribute("data-lbl-7days") || i18n.last7Days,
+                    "30days": periodGroup.getAttribute("data-lbl-30days") || i18n.last30Days
                 };
                 ["today", "yesterday", "7days", "30days"].forEach(function (k) {
                     periodDefs.push({ id: k, label: labelsMap[k] });
@@ -1020,7 +1079,10 @@
             }
 
             if (!periodDefs.some(function (d) { return d.id === activePeriod; })) {
-                activePeriod = periodDefs[0] ? periodDefs[0].id : "today";
+                var defaultPeriod = payload.defaultPeriod || (payload.kind === "inout" ? "minutes" : "today");
+                activePeriod = periodDefs.some(function (d) { return d.id === defaultPeriod; })
+                    ? defaultPeriod
+                    : (periodDefs[0] ? periodDefs[0].id : defaultPeriod);
             }
 
             periodDefs.forEach(function (def) {
@@ -1028,6 +1090,7 @@
                 btn.type = "button";
                 btn.className = "sp-btn-ghost" + (def.id === activePeriod ? " active" : "");
                 btn.setAttribute("data-hub-period", def.id);
+                btn.setAttribute("aria-pressed", def.id === activePeriod ? "true" : "false");
                 btn.textContent = def.label;
                 btn.addEventListener("click", function () {
                     activePeriod = def.id;
@@ -1049,15 +1112,16 @@
         function renderActivePayload(payload) {
             if (!payload || !canvas) return;
 
+            rebuildPeriodButtons(payload);
+
             if (detailLink && typeof payload.pageUrl === "string" && /^[a-z0-9_-]+\.php$/i.test(payload.pageUrl)) {
                 var activeDocLang = getActiveDocLang();
-                detailLink.href = activeDocLang ? payload.pageUrl + "?lang=" + encodeURIComponent(activeDocLang) : payload.pageUrl;
+                var detailUrl = payload.pageUrl + "?period=" + encodeURIComponent(activePeriod);
+                detailLink.href = activeDocLang ? detailUrl + "&lang=" + encodeURIComponent(activeDocLang) : detailUrl;
             }
             if (descEl && payload.description) {
                 descEl.textContent = payload.description;
             }
-
-            rebuildPeriodButtons(payload);
 
             if (chartInstance) {
                 chartInstance.destroy();
@@ -1071,52 +1135,48 @@
                     });
                 }
 
-                var pData = payload.periods[activePeriod] || payload.periods.realtime;
-                var values = (pData && pData.values) ? pData.values : [];
-                var labels = (pData && pData.labels) ? pData.labels : [];
-                var sum = values.reduce(function (acc, v) { return acc + Number(v || 0); }, 0);
-                var peak = values.reduce(function (acc, v) { return Math.max(acc, Number(v || 0)); }, 0);
+                var pData = payload.periods[activePeriod] || payload.periods.minutes || payload.periods.realtime || {};
+                var series = getTimeSeriesView(pData);
+                var peak = getTimeSeriesView(payload.periods.realtime).peak;
+                showSeriesFreshness(seriesFreshness, pData);
 
                 if (stat1Label) stat1Label.textContent = payload.title + " (30m)";
                 if (stat1Val) stat1Val.textContent = Number(payload.activeUsers || 0).toLocaleString();
                 if (stat2Label) stat2Label.textContent = pData.label;
-                if (stat2Val) stat2Val.textContent = sum.toLocaleString();
+                if (stat2Val) stat2Val.textContent = series.entries.length > 0 ? series.total.toLocaleString() : "–";
                 if (stat3Label) stat3Label.textContent = i18n.peakToday;
-                if (stat3Val) stat3Val.textContent = peak.toLocaleString();
+                if (stat3Val) stat3Val.textContent = peak === null ? "–" : peak.toLocaleString();
                 if (col1Header) col1Header.textContent = pData.xAxisLabel || i18n.value;
                 if (col2Header) col2Header.textContent = i18n.users;
 
-                emptyBox.classList.add("d-none");
-                canvas.classList.remove("d-none");
+                renderRankingRows(rankingBody, series.entries, series.total, null, filterQuery);
+                emptyMessage.textContent = i18n.noData;
+                emptyBox.classList.toggle("d-none", series.entries.length > 0);
+                canvas.classList.toggle("d-none", series.entries.length === 0);
+                if (series.entries.length === 0) return;
+
                 chartInstance = createSpLineChart(
                     canvas.getContext("2d"),
-                    labels,
-                    values,
+                    series.labels,
+                    series.values,
                     pData.datasetLabel,
                     pData.xAxisLabel,
                     pData.yAxisLabel
                 );
 
-                var seriesEntries = labels.map(function (lbl, idx) {
-                    return {
-                        rank: idx + 1,
-                        label: String(lbl),
-                        count: Number(values[idx] || 0)
-                    };
-                });
-                renderRankingRows(rankingBody, seriesEntries, sum, null, filterQuery);
                 return;
             }
 
+            showSeriesFreshness(seriesFreshness, null);
             if (dimControls) {
                 dimControls.querySelectorAll("[data-scale-mode], [data-limit-mode]").forEach(function (b) {
                     b.parentElement.classList.remove("d-none");
                 });
             }
 
-            if (hideUnknownInput) hideUnknownInput.disabled = false;
+            if (hideUnknownButton) hideUnknownButton.disabled = false;
 
-            var view = getDimensionView(payload, activePeriod, hideUnknownInput && hideUnknownInput.checked);
+            var view = getDimensionView(payload, activePeriod, isPressed(hideUnknownButton));
             var entries = view.entries;
 
             if (stat1Label) stat1Label.textContent = i18n.totalEvents;
@@ -1189,10 +1249,10 @@
             activeType = type;
             var cachedPayload = reportCache[type];
 
-            if (hideUnknownInput) {
+            if (hideUnknownButton) {
                 var isTimeSeries = type === "in" || type === "out";
-                hideUnknownInput.parentElement.classList.toggle("d-none", isTimeSeries);
-                hideUnknownInput.disabled = isTimeSeries || !cachedPayload;
+                hideUnknownButton.classList.toggle("d-none", isTimeSeries);
+                hideUnknownButton.disabled = isTimeSeries || !cachedPayload;
             }
 
             hubEl.querySelectorAll("[data-hub-type]").forEach(function (btn) {
@@ -1208,8 +1268,8 @@
             if (!forceNetwork && cachedPayload) {
                 if (loadingOverlay) loadingOverlay.classList.add("d-none");
                 updateControlStates(cachedPayload.defaultScale || "logarithmic");
-                syncUrlState();
                 renderActivePayload(cachedPayload);
+                syncUrlState();
                 return Promise.resolve();
             }
 
@@ -1237,8 +1297,8 @@
                         updateControlStates(res.defaultScale || "logarithmic");
                     }
                     reportCache[type] = res;
-                    syncUrlState();
                     renderActivePayload(res);
+                    syncUrlState();
                 })
                 .catch(function (err) {
                     if (controller.signal.aborted || (err && err.name === "AbortError")) return;
@@ -1253,13 +1313,6 @@
             btn.addEventListener("click", function () {
                 var nextType = btn.getAttribute("data-hub-type");
                 if (!nextType) return;
-                if (nextType === "in" || nextType === "out") {
-                    if (["realtime", "minutes", "weekly", "monthly"].indexOf(activePeriod) === -1) {
-                        activePeriod = "realtime";
-                    }
-                } else if (["today", "yesterday", "7days", "30days"].indexOf(activePeriod) === -1) {
-                    activePeriod = "today";
-                }
                 loadCategory(nextType, false);
             });
         });
@@ -1287,10 +1340,7 @@
             });
         }
 
-        if (hideUnknownInput) {
-            hideUnknownInput.checked = false;
-            hideUnknownInput.addEventListener("change", renderCachedReport);
-        }
+        bindUnknownFilter(hideUnknownButton, renderCachedReport);
 
         themeListeners.push(renderCachedReport);
 
@@ -1317,7 +1367,7 @@
             return;
         }
 
-        var activePeriod = "today";
+        var activePeriod = container.getAttribute("data-initial-period") || "today";
         var scaleMode = payload.defaultScale || "logarithmic";
         var limitCount = 15;
         var filterQuery = "";
@@ -1329,7 +1379,7 @@
         var emptyMessage = document.getElementById("standaloneEmptyMessage");
         var tbody = document.getElementById("standaloneRankingBody");
         var searchInput = document.getElementById("standaloneTableSearch");
-        var hideUnknownInput = document.getElementById("standaloneHideUnknown");
+        var hideUnknownButton = document.getElementById("standaloneHideUnknown");
 
         var statTotal = document.getElementById("reportStatTotal");
         var statUnique = document.getElementById("reportStatUnique");
@@ -1346,7 +1396,7 @@
                 titleEl.textContent = payload.chartTitles[activePeriod];
             }
 
-            var view = getDimensionView(payload, activePeriod, hideUnknownInput && hideUnknownInput.checked);
+            var view = getDimensionView(payload, activePeriod, isPressed(hideUnknownButton));
             var entries = view.entries;
 
             if (statTotal) statTotal.textContent = view.totalEvents.toLocaleString();
@@ -1409,6 +1459,7 @@
         container.querySelectorAll("[data-report-period]").forEach(function (btn) {
             btn.addEventListener("click", function () {
                 activePeriod = btn.getAttribute("data-report-period") || "today";
+                syncStandalonePeriod(activePeriod);
                 container.querySelectorAll("[data-report-period]").forEach(function (b) {
                     var active = b === btn;
                     b.classList.toggle("active", active);
@@ -1445,11 +1496,8 @@
             });
         }
 
-        if (hideUnknownInput) {
-            hideUnknownInput.checked = false;
-            hideUnknownInput.disabled = false;
-            hideUnknownInput.addEventListener("change", renderCurrent);
-        }
+        if (hideUnknownButton) hideUnknownButton.disabled = false;
+        bindUnknownFilter(hideUnknownButton, renderCurrent);
 
         themeListeners.push(renderCurrent);
 
@@ -1488,9 +1536,11 @@
             return;
         }
 
-        var activePeriod = "realtime";
+        var activePeriod = container.getAttribute("data-initial-period") || "minutes";
         var chartInstance = null;
         var canvas = document.getElementById("standaloneInOutChart");
+        var emptyBox = document.getElementById("standaloneInOutEmpty");
+        var seriesFreshness = document.getElementById("standaloneInOutStale");
         var tbody = document.getElementById("standaloneInOutBody");
         var timeHeader = document.getElementById("inoutTimeColHeader");
 
@@ -1508,45 +1558,44 @@
             if (activeUsersEl) {
                 activeUsersEl.textContent = Number(payload.activeUsers || 0).toLocaleString();
             }
-            if (peakEl && payload.periods.realtime && Array.isArray(payload.periods.realtime.values)) {
-                var peak = payload.periods.realtime.values.reduce(function (m, v) { return Math.max(m, Number(v || 0)); }, 0);
-                peakEl.textContent = peak.toLocaleString();
+            if (peakEl) {
+                var peak = getTimeSeriesView(payload.periods.realtime).peak;
+                peakEl.textContent = peak === null ? "–" : peak.toLocaleString();
             }
             if (weeklyEl && payload.periods.weekly && Array.isArray(payload.periods.weekly.values)) {
                 var wSum = payload.periods.weekly.values.reduce(function (s, v) { return s + Number(v || 0); }, 0);
                 weeklyEl.textContent = wSum.toLocaleString();
             }
 
-            var pData = payload.periods[activePeriod] || payload.periods.realtime;
+            var pData = payload.periods[activePeriod] || payload.periods.minutes || payload.periods.realtime;
             if (!pData) return;
 
             if (timeHeader && pData.xAxisLabel) {
                 timeHeader.textContent = pData.xAxisLabel;
             }
 
+            var series = getTimeSeriesView(pData);
+            showSeriesFreshness(seriesFreshness, pData);
+            renderRankingRows(tbody, series.entries, series.total, null, "");
+            if (emptyBox) emptyBox.classList.toggle("d-none", series.entries.length > 0);
+            canvas.classList.toggle("d-none", series.entries.length === 0);
+            if (series.entries.length === 0) return;
+
             chartInstance = createSpLineChart(
                 canvas.getContext("2d"),
-                pData.labels || [],
-                pData.values || [],
+                series.labels,
+                series.values,
                 pData.datasetLabel || "",
                 pData.xAxisLabel || "",
                 pData.yAxisLabel || ""
             );
 
-            var sum = (pData.values || []).reduce(function (acc, v) { return acc + Number(v || 0); }, 0);
-            var rows = (pData.labels || []).map(function (lbl, idx) {
-                return {
-                    rank: idx + 1,
-                    label: String(lbl),
-                    count: Number(pData.values[idx] || 0)
-                };
-            });
-            renderRankingRows(tbody, rows, sum, null, "");
         }
 
         container.querySelectorAll("[data-inout-period]").forEach(function (btn) {
             btn.addEventListener("click", function () {
-                activePeriod = btn.getAttribute("data-inout-period") || "realtime";
+                activePeriod = btn.getAttribute("data-inout-period") || "minutes";
+                syncStandalonePeriod(activePeriod);
                 container.querySelectorAll("[data-inout-period]").forEach(function (b) {
                     var active = b === btn;
                     b.classList.toggle("active", active);

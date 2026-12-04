@@ -609,6 +609,9 @@ msgstr "L-ogħla entrata"
 msgid "Loading statistics..."
 msgstr "Qed jitgħabbew l-istatistiċi..."
 
+msgid "Last available data"
+msgstr "L-aħħar dejta disponibbli"
+
 msgid "No known entries for the selected period."
 msgstr "Ma hemm l-ebda entrata magħrufa għall-perjodu magħżul."
 

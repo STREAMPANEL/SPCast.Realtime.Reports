@@ -609,6 +609,9 @@ msgstr "Esimene koht"
 msgid "Loading statistics..."
 msgstr "Statistika laadimine..."
 
+msgid "Last available data"
+msgstr "Viimased saadaolevad andmed"
+
 msgid "No known entries for the selected period."
 msgstr "Valitud perioodil pole teadaolevaid kirjeid."
 

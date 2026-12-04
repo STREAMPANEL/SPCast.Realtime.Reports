@@ -609,6 +609,9 @@ msgstr "Vodeći unos"
 msgid "Loading statistics..."
 msgstr "Učitavanje statistike..."
 
+msgid "Last available data"
+msgstr "Najnoviji dostupni podaci"
+
 msgid "No known entries for the selected period."
 msgstr "Nema poznatih stavki za odabrano razdoblje."
 

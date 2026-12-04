@@ -609,6 +609,9 @@ msgstr "Première position"
 msgid "Loading statistics..."
 msgstr "Chargement des statistiques..."
 
+msgid "Last available data"
+msgstr "Dernières données disponibles"
+
 msgid "No known entries for the selected period."
 msgstr "Aucune entrée connue pour la période sélectionnée."
 

@@ -7,6 +7,8 @@ use Throwable;
 
 class AnalyticsService
 {
+    private const HOURLY_REPORT_TTL = 900;
+
     public function __construct(
         private readonly \Google_Service_AnalyticsData $analytics,
         private readonly Logger $logger
@@ -35,8 +37,12 @@ class AnalyticsService
         }
     }
 
-    public function getActiveUsersReport(string $propertyId, string $startDate, string $endDate = 'yesterday'): mixed
-    {
+    public function getActiveUsersReport(
+        string $propertyId,
+        string $startDate,
+        string $endDate = 'yesterday',
+        string $dimension = 'date'
+    ): mixed {
         try {
             $body = new \Google\Service\AnalyticsData\RunReportRequest([
                 'dateRanges' => [
@@ -46,7 +52,7 @@ class AnalyticsService
                     ['name' => 'activeUsers'],
                 ],
                 'dimensions' => [
-                    ['name' => 'date'],
+                    ['name' => $dimension],
                 ],
             ]);
 
@@ -299,8 +305,8 @@ class AnalyticsService
      * @return array{
      *   activeUsers: int,
      *   timestamp: int,
-     *   hourly: array{labels: list<string>, values: list<int>},
-     *   minutes: array{labels: list<string>, values: list<int>},
+     *   hourly: array{labels: list<string>, values: list<int>, available: list<bool>, usesRealtimeSamples: bool},
+     *   minutes: array{labels: list<string>, values: list<int>, available: list<bool>, updatedAt: ?int},
      *   weekly: array{labels: list<string>, values: list<int>},
      *   monthly: array{labels: list<string>, values: list<int>}
      * }
@@ -342,7 +348,10 @@ class AnalyticsService
                 return $map;
             },
             $realtimeTtl
-        ) ?? [];
+        );
+
+        clearstatcache(true, $minutesFile);
+        $minutesUpdatedAt = is_file($minutesFile) ? filemtime($minutesFile) : false;
 
         $minuteLabels = [];
         $minuteValues = [];
@@ -365,11 +374,37 @@ class AnalyticsService
             86400
         ) ?? [];
 
+        $today = new \DateTimeImmutable('today');
+        $reportDate = $today->format('Y-m-d');
+        $hourlyReport = $this->getCachedData(
+            $normalizedDir . "analytics_hourly_{$normalizedType}.json",
+            fn (): ?array => $this->extractDailyActiveUsers(
+                $this->getActiveUsersReport($propertyId, $reportDate, $reportDate, 'dateHour')
+            ),
+            max(1, min(self::HOURLY_REPORT_TTL, time() - $today->getTimestamp()))
+        ) ?? [];
+
+        $dayKey = $today->format('Ymd');
+        $hours = [];
+        for ($hour = 0; $hour < 24; $hour++) {
+            $value = $hourlyReport[$dayKey . sprintf('%02d', $hour)] ?? null;
+            if ($value !== null) {
+                $hours[$hour] = (int) $value;
+            }
+        }
+
+        $usesRealtimeSamples = $hours === [];
+        if ($usesRealtimeSamples) {
+            $hours = $realtimeState['hours'];
+        }
+
         $hourlyLabels = [];
         $hourlyValues = [];
+        $hourlyAvailable = [];
         for ($h = 0; $h <= 23; $h++) {
             $hourlyLabels[] = sprintf('%02d:00', $h);
-            $hourlyValues[] = (int) ($realtimeState['hours'][$h] ?? 0);
+            $hourlyValues[] = $hours[$h] ?? 0;
+            $hourlyAvailable[] = isset($hours[$h]);
         }
 
         return [
@@ -378,10 +413,14 @@ class AnalyticsService
             'hourly' => [
                 'labels' => $hourlyLabels,
                 'values' => $hourlyValues,
+                'available' => $hourlyAvailable,
+                'usesRealtimeSamples' => $usesRealtimeSamples,
             ],
             'minutes' => [
                 'labels' => $minuteLabels,
                 'values' => $minuteValues,
+                'available' => array_fill(0, count($minuteLabels), $minutesMap !== null),
+                'updatedAt' => is_int($minutesUpdatedAt) ? $minutesUpdatedAt : null,
             ],
             'weekly' => $this->buildDateSeries(7, $weeklyRaw),
             'monthly' => $this->buildDateSeries(30, $monthlyRaw),

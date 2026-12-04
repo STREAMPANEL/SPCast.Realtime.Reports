@@ -609,6 +609,9 @@ msgstr "Водещ запис"
 msgid "Loading statistics..."
 msgstr "Зареждане на статистики..."
 
+msgid "Last available data"
+msgstr "Последни налични данни"
+
 msgid "No known entries for the selected period."
 msgstr "Няма известни записи за избрания период."
 

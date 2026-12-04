@@ -609,6 +609,9 @@ msgstr "Leggyakoribb"
 msgid "Loading statistics..."
 msgstr "Statisztikák betöltése..."
 
+msgid "Last available data"
+msgstr "A legfrissebb elérhető adatok"
+
 msgid "No known entries for the selected period."
 msgstr "A kiválasztott időszakban nincsenek ismert elemek."
 

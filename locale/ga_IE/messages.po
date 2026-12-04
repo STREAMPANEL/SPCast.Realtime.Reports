@@ -609,6 +609,9 @@ msgstr "Príomhiontráil"
 msgid "Loading statistics..."
 msgstr "Staitisticí á lódáil..."
 
+msgid "Last available data"
+msgstr "Na sonraí is déanaí atá ar fáil"
+
 msgid "No known entries for the selected period."
 msgstr "Níl aon iontráil aitheanta don tréimhse roghnaithe."
 

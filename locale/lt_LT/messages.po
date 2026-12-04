@@ -609,6 +609,9 @@ msgstr "Lyderis"
 msgid "Loading statistics..."
 msgstr "Įkeliama statistika..."
 
+msgid "Last available data"
+msgstr "Naujausi prieinami duomenys"
+
 msgid "No known entries for the selected period."
 msgstr "Pasirinktu laikotarpiu nėra žinomų įrašų."
 

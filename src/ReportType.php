@@ -25,6 +25,20 @@ enum ReportType: string
         };
     }
 
+    /** @return array<string, string> */
+    public function periodMsgIds(): array
+    {
+        return $this->isInOut()
+            ? ['minutes' => 'Last 30 Minutes', 'realtime' => 'Today', 'weekly' => 'Last 7 Days', 'monthly' => 'Last 30 Days']
+            : ['today' => 'Today', 'yesterday' => 'Yesterday', '7days' => 'Last 7 Days', '30days' => 'Last 30 Days'];
+    }
+
+    public function resolvePeriod(mixed $period = null): string
+    {
+        $periods = $this->periodMsgIds();
+        return is_string($period) && isset($periods[$period]) ? $period : array_key_first($periods);
+    }
+
     public function pageUrl(): string
     {
         return $this->value . '.php';

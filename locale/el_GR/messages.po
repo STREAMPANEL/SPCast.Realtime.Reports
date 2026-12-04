@@ -609,6 +609,9 @@ msgstr "Κορυφαία εγγραφή"
 msgid "Loading statistics..."
 msgstr "Φόρτωση στατιστικών..."
 
+msgid "Last available data"
+msgstr "Τελευταία διαθέσιμα δεδομένα"
+
 msgid "No known entries for the selected period."
 msgstr "Δεν υπάρχουν γνωστές καταχωρίσεις για την επιλεγμένη περίοδο."
 

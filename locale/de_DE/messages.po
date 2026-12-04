@@ -609,6 +609,9 @@ msgstr "Spitzenreiter"
 msgid "Loading statistics..."
 msgstr "Statistiken werden geladen..."
 
+msgid "Last available data"
+msgstr "Letzter verfügbarer Datenstand"
+
 msgid "No known entries for the selected period."
 msgstr "Für den gewählten Zeitraum sind keine bekannten Einträge vorhanden."
 

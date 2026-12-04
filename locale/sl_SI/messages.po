@@ -609,6 +609,9 @@ msgstr "Vodilni vnos"
 msgid "Loading statistics..."
 msgstr "Nalaganje statistike..."
 
+msgid "Last available data"
+msgstr "Zadnji razpoložljivi podatki"
+
 msgid "No known entries for the selected period."
 msgstr "Za izbrano obdobje ni znanih vnosov."
 

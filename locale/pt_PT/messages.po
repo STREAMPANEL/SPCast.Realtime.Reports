@@ -609,6 +609,9 @@ msgstr "Principal registo"
 msgid "Loading statistics..."
 msgstr "A carregar estatísticas..."
 
+msgid "Last available data"
+msgstr "Últimos dados disponíveis"
+
 msgid "No known entries for the selected period."
 msgstr "Não existem entradas conhecidas para o período selecionado."
 

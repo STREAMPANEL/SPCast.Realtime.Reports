@@ -609,6 +609,9 @@ msgstr "Najczęstszy wpis"
 msgid "Loading statistics..."
 msgstr "Ładowanie statystyk..."
 
+msgid "Last available data"
+msgstr "Ostatnie dostępne dane"
+
 msgid "No known entries for the selected period."
 msgstr "Brak znanych wpisów w wybranym okresie."
 

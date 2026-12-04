@@ -17,7 +17,6 @@ $inoutConfig = [
     'cardDesc' => __('Users who tuned out of a station in the last 30 minutes.'),
     'chartLabels' => [
         'realtime' => __('Tuned out per 30 minutes'),
-        'realtimeY' => __('Tuned out per 30 minutes'),
         'weekly' => __('Tuned out over the last 7 days'),
         'monthly' => __('Tuned out over the last 30 days'),
     ],

@@ -382,14 +382,18 @@ final class SeoHelper
     /**
      * @param list<string> $labels
      * @param list<int> $values
+     * @param ?list<bool> $available
      * @return list<array{rank: int, label: string, count: int}>
      */
-    public static function normalizeSeriesEntries(array $labels, array $values): array
+    public static function normalizeSeriesEntries(array $labels, array $values, ?array $available = null): array
     {
         $entries = [];
         foreach ($labels as $idx => $label) {
+            if ($available !== null && !($available[$idx] ?? false)) {
+                continue;
+            }
             $entries[] = [
-                'rank' => $idx + 1,
+                'rank' => count($entries) + 1,
                 'label' => (string) $label,
                 'count' => (int) ($values[$idx] ?? 0),
             ];

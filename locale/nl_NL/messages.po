@@ -609,6 +609,9 @@ msgstr "Koploper"
 msgid "Loading statistics..."
 msgstr "Statistieken laden..."
 
+msgid "Last available data"
+msgstr "Laatst beschikbare gegevens"
+
 msgid "No known entries for the selected period."
 msgstr "Er zijn geen bekende items voor de geselecteerde periode."
 

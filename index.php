@@ -17,10 +17,7 @@ $requestedStat = isset($_GET['stat']) && is_string($_GET['stat'])
     : null;
 $initialType = $requestedStat ?? ReportType::Country;
 
-$allowedPeriods = ['today', 'yesterday', '7days', '30days', 'realtime', 'minutes', 'weekly', 'monthly'];
-$requestedPeriod = isset($_GET['period']) && is_string($_GET['period']) && in_array($_GET['period'], $allowedPeriods, true)
-    ? $_GET['period']
-    : ($initialType->isInOut() ? 'realtime' : 'today');
+$requestedPeriod = $initialType->resolvePeriod($_GET['period'] ?? null);
 
 // Read cached realtime counts if available
 $warmInbound = 0;
@@ -45,7 +42,7 @@ $warmHubEntries = [];
 $warmHubTotal = 0;
 $warmHubCacheFile = '';
 $warmAggregateLabel = PublicReportFilter::usesAggregation($initialType) ? __('Other') : null;
-if (!$initialType->isInOut() && in_array($requestedPeriod, ['today', 'yesterday', '7days', '30days'], true)) {
+if (!$initialType->isInOut()) {
     $warmHubCacheFile = __DIR__ . '/cache/analytics_' . $initialType->value . '_cache_' . $requestedPeriod . '.json';
     if (is_file($warmHubCacheFile)) {
         $decodedHub = json_decode((string) file_get_contents($warmHubCacheFile), true);
@@ -185,7 +182,7 @@ $schemaGraph = SeoHelper::buildHomeSchemaGraph(
                     </p>
                 </div>
                 <div class="flex-shrink-0">
-                    <a id="hubDetailLink" href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl($initialType->pageUrl(), $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="sp-btn-primary">
+                    <a id="hubDetailLink" href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl($initialType->pageUrl() . '?period=' . $requestedPeriod, $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="sp-btn-primary">
                         <span id="hubDetailLabel"><?php echo htmlspecialchars(__('Open dedicated view'), ENT_QUOTES, 'UTF-8'); ?></span>
                         <i class="bi bi-arrow-right" aria-hidden="true"></i>
                     </a>
@@ -210,10 +207,13 @@ $schemaGraph = SeoHelper::buildHomeSchemaGraph(
 
             <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-3">
                 <div class="d-flex flex-wrap gap-2" id="hubPeriodGroup" role="group" aria-label="<?php echo htmlspecialchars(__('Select time period'), ENT_QUOTES, 'UTF-8'); ?>">
-                    <button type="button" class="sp-btn-ghost active" data-hub-period="today"><?php echo htmlspecialchars(__('Today'), ENT_QUOTES, 'UTF-8'); ?></button>
-                    <button type="button" class="sp-btn-ghost" data-hub-period="yesterday"><?php echo htmlspecialchars(__('Yesterday'), ENT_QUOTES, 'UTF-8'); ?></button>
-                    <button type="button" class="sp-btn-ghost" data-hub-period="7days"><?php echo htmlspecialchars(__('Last 7 Days'), ENT_QUOTES, 'UTF-8'); ?></button>
-                    <button type="button" class="sp-btn-ghost" data-hub-period="30days"><?php echo htmlspecialchars(__('Last 30 Days'), ENT_QUOTES, 'UTF-8'); ?></button>
+                    <?php foreach ($initialType->periodMsgIds() as $period => $label): ?>
+                        <button type="button" class="sp-btn-ghost<?php echo $period === $requestedPeriod ? ' active' : ''; ?>"
+                                data-hub-period="<?php echo htmlspecialchars($period, ENT_QUOTES, 'UTF-8'); ?>"
+                                aria-pressed="<?php echo $period === $requestedPeriod ? 'true' : 'false'; ?>">
+                            <?php echo htmlspecialchars(__($label), ENT_QUOTES, 'UTF-8'); ?>
+                        </button>
+                    <?php endforeach; ?>
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2" id="hubDimensionControls">
@@ -225,16 +225,18 @@ $schemaGraph = SeoHelper::buildHomeSchemaGraph(
                         <button type="button" class="sp-btn-ghost" data-limit-mode="15" aria-pressed="true"><?php echo htmlspecialchars(__('Top 15'), ENT_QUOTES, 'UTF-8'); ?></button>
                         <button type="button" class="sp-btn-ghost" data-limit-mode="0" aria-pressed="false"><?php echo htmlspecialchars(__('All entries'), ENT_QUOTES, 'UTF-8'); ?></button>
                     </div>
-                    <label class="d-inline-flex align-items-center gap-2 small<?php echo $initialType->isInOut() ? ' d-none' : ''; ?>">
-                        <input type="checkbox" id="hubHideUnknown" autocomplete="off" disabled>
+                    <button type="button" id="hubHideUnknown" class="sp-btn-ghost<?php echo $initialType->isInOut() ? ' d-none' : ''; ?>" aria-pressed="false" disabled>
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
                         <span><?php echo htmlspecialchars(__('Hide unknown entries'), ENT_QUOTES, 'UTF-8'); ?></span>
-                    </label>
+                    </button>
                     <div>
                         <label for="hubTableSearch" class="visually-hidden"><?php echo htmlspecialchars(__('Filter entries'), ENT_QUOTES, 'UTF-8'); ?></label>
                         <input type="search" id="hubTableSearch" class="sp-input" placeholder="<?php echo htmlspecialchars(__('Filter entries...'), ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                 </div>
             </div>
+
+            <p id="hubSeriesStale" role="status" class="small text-body-secondary mb-3 d-none"></p>
 
             <div class="row g-2 mb-3" id="hubSummaryRow">
                 <div class="col-sm-4">

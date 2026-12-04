@@ -609,6 +609,9 @@ msgstr "Topværdi"
 msgid "Loading statistics..."
 msgstr "Indlæser statistik..."
 
+msgid "Last available data"
+msgstr "Senest tilgængelige data"
+
 msgid "No known entries for the selected period."
 msgstr "Der er ingen kendte poster for den valgte periode."
 

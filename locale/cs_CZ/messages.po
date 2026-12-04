@@ -609,6 +609,9 @@ msgstr "Nejčastější"
 msgid "Loading statistics..."
 msgstr "Načítání statistik..."
 
+msgid "Last available data"
+msgstr "Poslední dostupná data"
+
 msgid "No known entries for the selected period."
 msgstr "Pro vybrané období nejsou k dispozici žádné známé položky."
 

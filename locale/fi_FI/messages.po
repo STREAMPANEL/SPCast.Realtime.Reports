@@ -609,6 +609,9 @@ msgstr "Kärkisija"
 msgid "Loading statistics..."
 msgstr "Ladataan tilastoja..."
 
+msgid "Last available data"
+msgstr "Viimeisimmät saatavilla olevat tiedot"
+
 msgid "No known entries for the selected period."
 msgstr "Valitulla ajanjaksolla ei ole tunnettuja kohteita."
 
