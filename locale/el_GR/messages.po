@@ -594,6 +594,9 @@ msgstr "Φιλτράρισμα εγγραφών"
 msgid "Filter entries..."
 msgstr "Φιλτράρισμα..."
 
+msgid "Hide unknown entries"
+msgstr "Απόκρυψη άγνωστων καταχωρίσεων"
+
 msgid "Total events"
 msgstr "Σύνολο συμβάντων"
 
@@ -605,6 +608,9 @@ msgstr "Κορυφαία εγγραφή"
 
 msgid "Loading statistics..."
 msgstr "Φόρτωση στατιστικών..."
+
+msgid "No known entries for the selected period."
+msgstr "Δεν υπάρχουν γνωστές καταχωρίσεις για την επιλεγμένη περίοδο."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Δεν υπάρχουν ακόμη διαθέσιμα στατιστικά για την επιλεγμένη περίοδο."

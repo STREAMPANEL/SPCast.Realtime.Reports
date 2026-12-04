@@ -1,4 +1,5 @@
 {
+    "license": "EUPL-1.2",
     "require": {
         "php": ">=8.5",
         "google/apiclient": "^2.0"

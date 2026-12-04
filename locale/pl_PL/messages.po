@@ -594,6 +594,9 @@ msgstr "Filtruj wpisy"
 msgid "Filter entries..."
 msgstr "Filtruj wpisy..."
 
+msgid "Hide unknown entries"
+msgstr "Ukryj nieznane wpisy"
+
 msgid "Total events"
 msgstr "Łączna liczba zdarzeń"
 
@@ -605,6 +608,9 @@ msgstr "Najczęstszy wpis"
 
 msgid "Loading statistics..."
 msgstr "Ładowanie statystyk..."
+
+msgid "No known entries for the selected period."
+msgstr "Brak znanych wpisów w wybranym okresie."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Brak dostępnych statystyk dla wybranego okresu."

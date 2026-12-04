@@ -594,6 +594,9 @@ msgstr "Elemek szűrése"
 msgid "Filter entries..."
 msgstr "Elemek szűrése..."
 
+msgid "Hide unknown entries"
+msgstr "Ismeretlen elemek elrejtése"
+
 msgid "Total events"
 msgstr "Összes esemény"
 
@@ -605,6 +608,9 @@ msgstr "Leggyakoribb"
 
 msgid "Loading statistics..."
 msgstr "Statisztikák betöltése..."
+
+msgid "No known entries for the selected period."
+msgstr "A kiválasztott időszakban nincsenek ismert elemek."
 
 msgid "No statistics available for the selected period yet."
 msgstr "A kiválasztott időszakra még nem állnak rendelkezésre adatok."

@@ -594,6 +594,9 @@ msgstr "Filtruoti įrašus"
 msgid "Filter entries..."
 msgstr "Filtruoti įrašus..."
 
+msgid "Hide unknown entries"
+msgstr "Slėpti nežinomus įrašus"
+
 msgid "Total events"
 msgstr "Iš viso įvykių"
 
@@ -605,6 +608,9 @@ msgstr "Lyderis"
 
 msgid "Loading statistics..."
 msgstr "Įkeliama statistika..."
+
+msgid "No known entries for the selected period."
+msgstr "Pasirinktu laikotarpiu nėra žinomų įrašų."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Pasirinktam laikotarpiui statistikos dar nėra."

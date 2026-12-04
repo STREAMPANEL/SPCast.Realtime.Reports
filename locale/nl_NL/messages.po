@@ -594,6 +594,9 @@ msgstr "Items filteren"
 msgid "Filter entries..."
 msgstr "Items filteren..."
 
+msgid "Hide unknown entries"
+msgstr "Onbekende items verbergen"
+
 msgid "Total events"
 msgstr "Totaal aantal gebeurtenissen"
 
@@ -605,6 +608,9 @@ msgstr "Koploper"
 
 msgid "Loading statistics..."
 msgstr "Statistieken laden..."
+
+msgid "No known entries for the selected period."
+msgstr "Er zijn geen bekende items voor de geselecteerde periode."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Nog geen statistieken beschikbaar voor de geselecteerde periode."

@@ -594,6 +594,9 @@ msgstr "Filtrează intrările"
 msgid "Filter entries..."
 msgstr "Filtrează intrările..."
 
+msgid "Hide unknown entries"
+msgstr "Ascunde intrările necunoscute"
+
 msgid "Total events"
 msgstr "Total evenimente"
 
@@ -605,6 +608,9 @@ msgstr "Pe primul loc"
 
 msgid "Loading statistics..."
 msgstr "Se încarcă statisticile..."
+
+msgid "No known entries for the selected period."
+msgstr "Nu există intrări cunoscute pentru perioada selectată."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Nu există încă statistici disponibile pentru perioada selectată."

@@ -594,6 +594,9 @@ msgstr "Suodata kohteita"
 msgid "Filter entries..."
 msgstr "Suodata kohteita..."
 
+msgid "Hide unknown entries"
+msgstr "Piilota tuntemattomat kohteet"
+
 msgid "Total events"
 msgstr "Tapahtumia yhteensä"
 
@@ -605,6 +608,9 @@ msgstr "Kärkisija"
 
 msgid "Loading statistics..."
 msgstr "Ladataan tilastoja..."
+
+msgid "No known entries for the selected period."
+msgstr "Valitulla ajanjaksolla ei ole tunnettuja kohteita."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Valitulle ajanjaksolle ei ole vielä tilastoja."

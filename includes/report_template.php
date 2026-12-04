@@ -167,6 +167,10 @@ $initialPayload = [
                         <button type="button" class="sp-btn-ghost" data-limit-mode="15" aria-pressed="true"><?php echo htmlspecialchars(__('Top 15'), ENT_QUOTES, 'UTF-8'); ?></button>
                         <button type="button" class="sp-btn-ghost" data-limit-mode="0" aria-pressed="false"><?php echo htmlspecialchars(__('All entries'), ENT_QUOTES, 'UTF-8'); ?></button>
                     </div>
+                    <label class="d-inline-flex align-items-center gap-2 small">
+                        <input type="checkbox" id="standaloneHideUnknown" autocomplete="off" disabled>
+                        <span><?php echo htmlspecialchars(__('Hide unknown entries'), ENT_QUOTES, 'UTF-8'); ?></span>
+                    </label>
                     <div>
                         <label for="standaloneTableSearch" class="visually-hidden"><?php echo htmlspecialchars(__('Filter entries'), ENT_QUOTES, 'UTF-8'); ?></label>
                         <input type="search" id="standaloneTableSearch" class="sp-input" placeholder="<?php echo htmlspecialchars(__('Filter entries...'), ENT_QUOTES, 'UTF-8'); ?>">
@@ -219,7 +223,7 @@ $initialPayload = [
                     <div class="sp-chart-box h-100 d-flex flex-column justify-content-center">
                         <div id="standaloneChartEmpty" class="sp-empty-state d-none">
                             <i class="bi bi-bar-chart-line fs-2 mb-2" aria-hidden="true"></i>
-                            <p class="mb-0"><?php echo htmlspecialchars(__('No statistics available for the selected period yet.'), ENT_QUOTES, 'UTF-8'); ?></p>
+                            <p class="mb-0" id="standaloneEmptyMessage"><?php echo htmlspecialchars(__('No statistics available for the selected period yet.'), ENT_QUOTES, 'UTF-8'); ?></p>
                         </div>
                         <canvas id="standaloneReportChart"></canvas>
                     </div>

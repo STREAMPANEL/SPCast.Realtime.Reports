@@ -594,6 +594,9 @@ msgstr "Filtreeri kirjeid"
 msgid "Filter entries..."
 msgstr "Filtreeri kirjeid..."
 
+msgid "Hide unknown entries"
+msgstr "Peida tundmatud kirjed"
+
 msgid "Total events"
 msgstr "Sündmusi kokku"
 
@@ -605,6 +608,9 @@ msgstr "Esimene koht"
 
 msgid "Loading statistics..."
 msgstr "Statistika laadimine..."
+
+msgid "No known entries for the selected period."
+msgstr "Valitud perioodil pole teadaolevaid kirjeid."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Valitud perioodi kohta pole veel statistikat saadaval."

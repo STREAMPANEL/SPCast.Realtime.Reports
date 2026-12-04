@@ -8,6 +8,7 @@
         rank: "Rank",
         value: "Entry",
         noData: "No statistics available for the selected period yet.",
+        noKnownEntries: "No known entries for the selected period.",
         loading: "Loading statistics...",
         errorLoad: "Unable to load statistics at the moment.",
         numberOfUsers: "Number of users",
@@ -700,7 +701,16 @@
         });
     }
 
-    function renderRankingRows(tbody, entries, totalSum, onEntrySelect, filterQuery) {
+    function refreshOpenEntryDetail(type, onEntrySelect) {
+        if (!onEntrySelect || !activeDetailState || activeDetailState.modalContext.type !== type) return;
+
+        var dialog = document.getElementById("spEntryDetailDialog");
+        if (dialog && dialog.open) {
+            onEntrySelect(activeDetailState.entryLabel);
+        }
+    }
+
+    function renderRankingRows(tbody, entries, totalSum, onEntrySelect, filterQuery, emptyMessage) {
         if (!tbody) return;
         while (tbody.firstChild) {
             tbody.removeChild(tbody.firstChild);
@@ -717,7 +727,7 @@
             emptyCell.colSpan = 3;
             emptyCell.className = "text-center py-4";
             emptyCell.style.color = "var(--sp-muted)";
-            emptyCell.textContent = i18n.noData;
+            emptyCell.textContent = emptyMessage || i18n.noData;
             emptyRow.appendChild(emptyCell);
             tbody.appendChild(emptyRow);
             return;
@@ -810,6 +820,32 @@
         return list;
     }
 
+    function getDimensionView(payload, activePeriod, hideUnknown) {
+        var periods = payload.periods || {};
+        var originalPeriod = periods[activePeriod] || {};
+
+        if (hideUnknown) {
+            periods = Object.fromEntries(Object.entries(periods).map(function ([period, items]) {
+                var knownEntries = Object.entries(items || {}).filter(function ([label]) {
+                    var normalizedLabel = label.trim().toLowerCase();
+                    return label === payload.aggregateLabel || (normalizedLabel !== "unknown" && normalizedLabel !== "-");
+                });
+                return [period, Object.fromEntries(knownEntries)];
+            }));
+        }
+
+        var entries = mapObjectToEntries(periods[activePeriod], payload.aggregateLabel);
+
+        return {
+            periods: periods,
+            entries: entries,
+            totalEvents: entries.reduce(function (acc, item) { return acc + item.count; }, 0),
+            emptyMessage: entries.length === 0 && Object.keys(originalPeriod).length > 0
+                ? i18n.noKnownEntries
+                : i18n.noData
+        };
+    }
+
     function initCountdownController() {
         var countdownEl = document.getElementById("countdown");
         if (!countdownEl) return;
@@ -900,6 +936,7 @@
         var periodGroup = document.getElementById("hubPeriodGroup");
         var dimControls = document.getElementById("hubDimensionControls");
         var searchInput = document.getElementById("hubTableSearch");
+        var hideUnknownInput = document.getElementById("hubHideUnknown");
         var loadingOverlay = document.getElementById("hubLoadingOverlay");
         var emptyBox = document.getElementById("hubChartEmpty");
         var emptyMessage = document.getElementById("hubEmptyMessage");
@@ -1077,12 +1114,13 @@
                 });
             }
 
-            var mapData = (payload.periods && payload.periods[activePeriod]) ? payload.periods[activePeriod] : {};
-            var entries = mapObjectToEntries(mapData, payload.aggregateLabel);
-            var totalEvents = entries.reduce(function (acc, item) { return acc + item.count; }, 0);
+            if (hideUnknownInput) hideUnknownInput.disabled = false;
+
+            var view = getDimensionView(payload, activePeriod, hideUnknownInput && hideUnknownInput.checked);
+            var entries = view.entries;
 
             if (stat1Label) stat1Label.textContent = i18n.totalEvents;
-            if (stat1Val) stat1Val.textContent = totalEvents.toLocaleString();
+            if (stat1Val) stat1Val.textContent = view.totalEvents.toLocaleString();
             if (stat2Label) stat2Label.textContent = i18n.uniqueEntries;
             if (stat2Val) stat2Val.textContent = entries.length.toLocaleString();
             if (stat3Label) stat3Label.textContent = i18n.topEntry;
@@ -1100,7 +1138,7 @@
                         type: payload.type,
                         categoryTitle: payload.axisLabel || payload.title,
                         aggregateLabel: payload.aggregateLabel,
-                        periods: payload.periods,
+                        periods: view.periods,
                         periodLabels: {
                             today: periodGroup ? (periodGroup.getAttribute("data-lbl-today") || i18n.today) : i18n.today,
                             yesterday: periodGroup ? (periodGroup.getAttribute("data-lbl-yesterday") || i18n.yesterday) : i18n.yesterday,
@@ -1111,11 +1149,12 @@
                 }
                 : null;
 
-            renderRankingRows(rankingBody, entries, totalEvents, onHubEntrySelect, filterQuery);
+            renderRankingRows(rankingBody, entries, view.totalEvents, onHubEntrySelect, filterQuery, view.emptyMessage);
+            refreshOpenEntryDetail(payload.type, onHubEntrySelect);
 
             if (entries.length === 0) {
                 canvas.classList.add("d-none");
-                emptyMessage.textContent = i18n.noData;
+                emptyMessage.textContent = view.emptyMessage;
                 emptyBox.classList.remove("d-none");
                 return;
             }
@@ -1140,8 +1179,21 @@
             );
         }
 
+        function renderCachedReport() {
+            if (reportCache[activeType]) {
+                renderActivePayload(reportCache[activeType]);
+            }
+        }
+
         function loadCategory(type, forceNetwork) {
             activeType = type;
+            var cachedPayload = reportCache[type];
+
+            if (hideUnknownInput) {
+                var isTimeSeries = type === "in" || type === "out";
+                hideUnknownInput.parentElement.classList.toggle("d-none", isTimeSeries);
+                hideUnknownInput.disabled = isTimeSeries || !cachedPayload;
+            }
 
             hubEl.querySelectorAll("[data-hub-type]").forEach(function (btn) {
                 var isMatch = btn.getAttribute("data-hub-type") === type;
@@ -1149,17 +1201,20 @@
                 btn.setAttribute("aria-selected", isMatch ? "true" : "false");
             });
 
-            if (!forceNetwork && reportCache[type]) {
-                updateControlStates(reportCache[type].defaultScale || "logarithmic");
-                syncUrlState();
-                renderActivePayload(reportCache[type]);
-                return Promise.resolve();
-            }
-
             if (currentController) {
                 currentController.abort();
             }
-            currentController = new AbortController();
+
+            if (!forceNetwork && cachedPayload) {
+                if (loadingOverlay) loadingOverlay.classList.add("d-none");
+                updateControlStates(cachedPayload.defaultScale || "logarithmic");
+                syncUrlState();
+                renderActivePayload(cachedPayload);
+                return Promise.resolve();
+            }
+
+            var controller = new AbortController();
+            currentController = controller;
 
             if (loadingOverlay) loadingOverlay.classList.remove("d-none");
 
@@ -1169,24 +1224,24 @@
 
             return fetch(reportApiUrl, {
                 headers: { Accept: "application/json" },
-                signal: currentController.signal
+                signal: controller.signal
             })
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
+                    if (controller.signal.aborted) return;
                     if (loadingOverlay) loadingOverlay.classList.add("d-none");
                     if (!res || !res.ok) {
                         throw new Error((res && res.error) ? res.error : i18n.errorLoad);
                     }
-                    var isFirstLoadForType = !reportCache[type];
-                    reportCache[type] = res;
-                    if (isFirstLoadForType) {
+                    if (!cachedPayload || forceNetwork) {
                         updateControlStates(res.defaultScale || "logarithmic");
                     }
+                    reportCache[type] = res;
                     syncUrlState();
                     renderActivePayload(res);
                 })
                 .catch(function (err) {
-                    if (err && err.name === "AbortError") return;
+                    if (controller.signal.aborted || (err && err.name === "AbortError")) return;
                     if (loadingOverlay) loadingOverlay.classList.add("d-none");
                     if (canvas) canvas.classList.add("d-none");
                     if (emptyMessage) emptyMessage.textContent = i18n.errorLoad;
@@ -1213,9 +1268,7 @@
             btn.addEventListener("click", function () {
                 scaleMode = btn.getAttribute("data-scale-mode") || "linear";
                 updateControlStates();
-                if (reportCache[activeType]) {
-                    renderActivePayload(reportCache[activeType]);
-                }
+                renderCachedReport();
             });
         });
 
@@ -1223,29 +1276,28 @@
             btn.addEventListener("click", function () {
                 limitCount = Number(btn.getAttribute("data-limit-mode") || 0);
                 updateControlStates();
-                if (reportCache[activeType]) {
-                    renderActivePayload(reportCache[activeType]);
-                }
+                renderCachedReport();
             });
         });
 
         if (searchInput) {
             searchInput.addEventListener("input", function () {
                 filterQuery = searchInput.value || "";
-                if (reportCache[activeType]) {
-                    renderActivePayload(reportCache[activeType]);
-                }
+                renderCachedReport();
             });
         }
 
-        themeListeners.push(function () {
-            if (reportCache[activeType]) {
-                renderActivePayload(reportCache[activeType]);
-            }
-        });
+        if (hideUnknownInput) {
+            hideUnknownInput.checked = false;
+            hideUnknownInput.addEventListener("change", renderCachedReport);
+        }
+
+        themeListeners.push(renderCachedReport);
 
         refreshCallback = function () {
+            var cachedPayload = reportCache[activeType];
             reportCache = {};
+            if (cachedPayload) reportCache[activeType] = cachedPayload;
             return Promise.all([fetchPulse(), loadCategory(activeType, true)]);
         };
 
@@ -1274,8 +1326,10 @@
         var titleEl = document.getElementById("standaloneChartTitle");
         var canvas = document.getElementById("standaloneReportChart");
         var emptyBox = document.getElementById("standaloneChartEmpty");
+        var emptyMessage = document.getElementById("standaloneEmptyMessage");
         var tbody = document.getElementById("standaloneRankingBody");
         var searchInput = document.getElementById("standaloneTableSearch");
+        var hideUnknownInput = document.getElementById("standaloneHideUnknown");
 
         var statTotal = document.getElementById("reportStatTotal");
         var statUnique = document.getElementById("reportStatUnique");
@@ -1292,11 +1346,10 @@
                 titleEl.textContent = payload.chartTitles[activePeriod];
             }
 
-            var mapData = (payload.periods && payload.periods[activePeriod]) ? payload.periods[activePeriod] : {};
-            var entries = mapObjectToEntries(mapData, payload.aggregateLabel);
-            var totalEvents = entries.reduce(function (acc, item) { return acc + item.count; }, 0);
+            var view = getDimensionView(payload, activePeriod, hideUnknownInput && hideUnknownInput.checked);
+            var entries = view.entries;
 
-            if (statTotal) statTotal.textContent = totalEvents.toLocaleString();
+            if (statTotal) statTotal.textContent = view.totalEvents.toLocaleString();
             if (statUnique) statUnique.textContent = entries.length.toLocaleString();
             if (statTop) {
                 statTop.textContent = entries.length > 0
@@ -1304,10 +1357,10 @@
                     : "-";
             }
 
-            Object.keys(payload.periods || {}).forEach(function (pKey) {
+            Object.keys(view.periods).forEach(function (pKey) {
                 var badge = container.querySelector('[data-period-badge="' + pKey + '"]');
                 if (badge) {
-                    badge.textContent = String(Object.keys(payload.periods[pKey] || {}).length);
+                    badge.textContent = String(Object.keys(view.periods[pKey] || {}).length);
                 }
             });
 
@@ -1317,16 +1370,18 @@
                         type: payload.type,
                         categoryTitle: payload.axisLabel,
                         aggregateLabel: payload.aggregateLabel,
-                        periods: payload.periods,
+                        periods: view.periods,
                         periodLabels: payload.periodLabels || {}
                     });
                 }
                 : null;
 
-            renderRankingRows(tbody, entries, totalEvents, onStandaloneEntrySelect, filterQuery);
+            renderRankingRows(tbody, entries, view.totalEvents, onStandaloneEntrySelect, filterQuery, view.emptyMessage);
+            refreshOpenEntryDetail(payload.type, onStandaloneEntrySelect);
 
             if (entries.length === 0) {
                 canvas.classList.add("d-none");
+                if (emptyMessage) emptyMessage.textContent = view.emptyMessage;
                 if (emptyBox) emptyBox.classList.remove("d-none");
                 return;
             }
@@ -1388,6 +1443,12 @@
                 filterQuery = searchInput.value || "";
                 renderCurrent();
             });
+        }
+
+        if (hideUnknownInput) {
+            hideUnknownInput.checked = false;
+            hideUnknownInput.disabled = false;
+            hideUnknownInput.addEventListener("change", renderCurrent);
         }
 
         themeListeners.push(renderCurrent);

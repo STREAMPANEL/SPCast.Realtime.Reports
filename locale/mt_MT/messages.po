@@ -594,6 +594,9 @@ msgstr "Iffiltra l-entrati"
 msgid "Filter entries..."
 msgstr "Iffiltra l-entrati..."
 
+msgid "Hide unknown entries"
+msgstr "Aħbi l-entrati mhux magħrufa"
+
 msgid "Total events"
 msgstr "Total ta' avvenimenti"
 
@@ -605,6 +608,9 @@ msgstr "L-ogħla entrata"
 
 msgid "Loading statistics..."
 msgstr "Qed jitgħabbew l-istatistiċi..."
+
+msgid "No known entries for the selected period."
+msgstr "Ma hemm l-ebda entrata magħrufa għall-perjodu magħżul."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Għad m'hemmx statistika disponibbli għall-perjodu magħżul."

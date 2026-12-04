@@ -69,7 +69,6 @@ jobs:
           mirror --reverse --delete --parallel=10 \
             --exclude-glob .git* \
             --exclude-glob .github* \
-            --exclude-glob .agents* \
             --exclude-glob .vscode* \
             --exclude-glob .DS_Store \
             --exclude-glob .env* \

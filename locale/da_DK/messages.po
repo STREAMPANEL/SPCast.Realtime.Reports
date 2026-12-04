@@ -594,6 +594,9 @@ msgstr "Filtrer poster"
 msgid "Filter entries..."
 msgstr "Filtrer poster..."
 
+msgid "Hide unknown entries"
+msgstr "Skjul ukendte poster"
+
 msgid "Total events"
 msgstr "Samlede hændelser"
 
@@ -605,6 +608,9 @@ msgstr "Topværdi"
 
 msgid "Loading statistics..."
 msgstr "Indlæser statistik..."
+
+msgid "No known entries for the selected period."
+msgstr "Der er ingen kendte poster for den valgte periode."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Ingen statistik tilgængelig for den valgte periode endnu."

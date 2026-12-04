@@ -594,6 +594,9 @@ msgstr "Филтриране на записи"
 msgid "Filter entries..."
 msgstr "Филтриране..."
 
+msgid "Hide unknown entries"
+msgstr "Скриване на неизвестните записи"
+
 msgid "Total events"
 msgstr "Общо събития"
 
@@ -605,6 +608,9 @@ msgstr "Водещ запис"
 
 msgid "Loading statistics..."
 msgstr "Зареждане на статистики..."
+
+msgid "No known entries for the selected period."
+msgstr "Няма известни записи за избрания период."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Все още няма налична статистика за избрания период."

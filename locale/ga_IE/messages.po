@@ -594,6 +594,9 @@ msgstr "Scag iontrálacha"
 msgid "Filter entries..."
 msgstr "Scag iontrálacha..."
 
+msgid "Hide unknown entries"
+msgstr "Folaigh iontrálacha anaithnide"
+
 msgid "Total events"
 msgstr "Imeachtaí iomlána"
 
@@ -605,6 +608,9 @@ msgstr "Príomhiontráil"
 
 msgid "Loading statistics..."
 msgstr "Staitisticí á lódáil..."
+
+msgid "No known entries for the selected period."
+msgstr "Níl aon iontráil aitheanta don tréimhse roghnaithe."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Níl aon staitisticí ar fáil don tréimhse roghnaithe fós."

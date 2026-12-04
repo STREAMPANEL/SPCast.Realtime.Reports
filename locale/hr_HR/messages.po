@@ -594,6 +594,9 @@ msgstr "Filtriraj unose"
 msgid "Filter entries..."
 msgstr "Filtriraj unose..."
 
+msgid "Hide unknown entries"
+msgstr "Sakrij nepoznate stavke"
+
 msgid "Total events"
 msgstr "Ukupno događaja"
 
@@ -605,6 +608,9 @@ msgstr "Vodeći unos"
 
 msgid "Loading statistics..."
 msgstr "Učitavanje statistike..."
+
+msgid "No known entries for the selected period."
+msgstr "Nema poznatih stavki za odabrano razdoblje."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Za odabrano razdoblje još nema dostupnih statistika."

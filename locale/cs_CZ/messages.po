@@ -594,6 +594,9 @@ msgstr "Filtrovat položky"
 msgid "Filter entries..."
 msgstr "Filtrovat položky..."
 
+msgid "Hide unknown entries"
+msgstr "Skrýt neznámé položky"
+
 msgid "Total events"
 msgstr "Celkem událostí"
 
@@ -605,6 +608,9 @@ msgstr "Nejčastější"
 
 msgid "Loading statistics..."
 msgstr "Načítání statistik..."
+
+msgid "No known entries for the selected period."
+msgstr "Pro vybrané období nejsou k dispozici žádné známé položky."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Pro vybrané období zatím nejsou k dispozici žádné statistiky."

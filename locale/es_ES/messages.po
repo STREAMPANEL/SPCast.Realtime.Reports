@@ -594,6 +594,9 @@ msgstr "Filtrar entradas"
 msgid "Filter entries..."
 msgstr "Filtrar entradas..."
 
+msgid "Hide unknown entries"
+msgstr "Ocultar entradas desconocidas"
+
 msgid "Total events"
 msgstr "Eventos totales"
 
@@ -605,6 +608,9 @@ msgstr "Primer puesto"
 
 msgid "Loading statistics..."
 msgstr "Cargando estadísticas..."
+
+msgid "No known entries for the selected period."
+msgstr "No hay entradas conocidas para el período seleccionado."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Aún no hay estadísticas disponibles para el período seleccionado."

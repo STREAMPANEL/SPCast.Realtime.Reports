@@ -225,6 +225,10 @@ $schemaGraph = SeoHelper::buildHomeSchemaGraph(
                         <button type="button" class="sp-btn-ghost" data-limit-mode="15" aria-pressed="true"><?php echo htmlspecialchars(__('Top 15'), ENT_QUOTES, 'UTF-8'); ?></button>
                         <button type="button" class="sp-btn-ghost" data-limit-mode="0" aria-pressed="false"><?php echo htmlspecialchars(__('All entries'), ENT_QUOTES, 'UTF-8'); ?></button>
                     </div>
+                    <label class="d-inline-flex align-items-center gap-2 small<?php echo $initialType->isInOut() ? ' d-none' : ''; ?>">
+                        <input type="checkbox" id="hubHideUnknown" autocomplete="off" disabled>
+                        <span><?php echo htmlspecialchars(__('Hide unknown entries'), ENT_QUOTES, 'UTF-8'); ?></span>
+                    </label>
                     <div>
                         <label for="hubTableSearch" class="visually-hidden"><?php echo htmlspecialchars(__('Filter entries'), ENT_QUOTES, 'UTF-8'); ?></label>
                         <input type="search" id="hubTableSearch" class="sp-input" placeholder="<?php echo htmlspecialchars(__('Filter entries...'), ENT_QUOTES, 'UTF-8'); ?>">

@@ -8,6 +8,7 @@ $clientI18n = [
     'rank' => __('Rank'),
     'value' => __('Entry'),
     'noData' => __('No statistics available for the selected period yet.'),
+    'noKnownEntries' => __('No known entries for the selected period.'),
     'loading' => __('Loading statistics...'),
     'errorLoad' => __('Unable to load statistics at the moment.'),
     'numberOfUsers' => __('Number of users'),

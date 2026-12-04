@@ -594,6 +594,9 @@ msgstr "Einträge filtern"
 msgid "Filter entries..."
 msgstr "Einträge filtern..."
 
+msgid "Hide unknown entries"
+msgstr "Unbekannte Einträge ausblenden"
+
 msgid "Total events"
 msgstr "Ereignisse gesamt"
 
@@ -605,6 +608,9 @@ msgstr "Spitzenreiter"
 
 msgid "Loading statistics..."
 msgstr "Statistiken werden geladen..."
+
+msgid "No known entries for the selected period."
+msgstr "Für den gewählten Zeitraum sind keine bekannten Einträge vorhanden."
 
 msgid "No statistics available for the selected period yet."
 msgstr "Für den gewählten Zeitraum liegen aktuell noch keine Daten vor."

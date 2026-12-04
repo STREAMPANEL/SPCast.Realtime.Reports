@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\ReportType;
+use Dom\HTMLDocument;
 
 class TemplateSecurityAndConfigTest extends TestCase
 {
@@ -159,6 +160,38 @@ class TemplateSecurityAndConfigTest extends TestCase
         $this->assertStringNotContainsString('Private Test City', $html);
         $this->assertStringContainsString('Public Test City', $html);
         $this->assertMatchesRegularExpression('~<span>Andere</span>.*?<td[^>]*>3</td>~s', $html);
+    }
+
+    /**
+     * @dataProvider unknownFilterPageProvider
+     * @runInSeparateProcess
+     */
+    public function testRendersLocalizedUnknownFilterAsUnchecked(string $page, string $inputId): void
+    {
+        $_GET['stat'] = 'city';
+        $_GET['lang'] = 'de';
+        $document = HTMLDocument::createFromString($this->renderWithCityCache($page), LIBXML_NOERROR);
+        $checkbox = $document->getElementById($inputId);
+
+        $this->assertNotNull($checkbox);
+        $this->assertSame('checkbox', $checkbox->getAttribute('type'));
+        $this->assertFalse($checkbox->hasAttribute('checked'));
+        $this->assertTrue($checkbox->hasAttribute('disabled'));
+        $this->assertSame('label', $checkbox->parentElement->localName);
+        $this->assertSame('Unbekannte Einträge ausblenden', trim($checkbox->parentElement->textContent));
+
+        $clientTranslations = $document->getElementById('spcast-i18n');
+        $this->assertNotNull($clientTranslations);
+        $i18n = json_decode($clientTranslations->textContent, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('Für den gewählten Zeitraum sind keine bekannten Einträge vorhanden.', $i18n['noKnownEntries']);
+    }
+
+    public static function unknownFilterPageProvider(): array
+    {
+        return [
+            'statistics hub' => ['index.php', 'hubHideUnknown'],
+            'standalone ranking' => ['city.php', 'standaloneHideUnknown'],
+        ];
     }
 
     private function renderWithCityCache(string $page): string
