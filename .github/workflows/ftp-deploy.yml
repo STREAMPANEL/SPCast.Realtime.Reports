@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -55,13 +57,13 @@ jobs:
           set ssl:check-hostname yes
           set net:timeout 15
           set net:max-retries 3
-          mirror --reverse --delete --parallel=10 \
-            --exclude-glob .git* \
-            --exclude-glob .github* \
-            --exclude-glob .vscode* \
-            --exclude-glob .DS_Store \
-            --exclude-glob .env* \
-            --exclude-glob .phpunit.result.cache \
+          mirror --reverse --delete --parallel=10 --verbose=1 \
+            --include '^(api|browser|city|country|in|index|ipversion|mount|os|out|port|protocol|region)\.php$' \
+            --include '^(robots\.txt|sitemap\.xml)$' \
+            --include '^(css|img|includes|js|locale|src|vendor)/' \
+            --exclude '(^|/)\.' \
+            --include '^\.htaccess$' \
+            --exclude-glob service-account.json \
             --exclude-glob README.md \
             --exclude-glob LICENSE \
             --exclude-glob phpunit.xml \
@@ -71,9 +73,6 @@ jobs:
             --exclude-glob package-lock.json \
             --exclude-glob tests/ \
             --exclude-glob reports/ \
-            --exclude-glob cache/ \
-            --exclude-glob logs/ \
-            --exclude-glob .ftpquota \
             ./ /
           quit
           EOF

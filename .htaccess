@@ -1,6 +1,3 @@
-### Set PHP 8.5
-AddType application/x-httpd-alt-php85___lsphp .php5 .php4 .php .php3 .php2 .phtml
-
 Options -Indexes
 
 <IfModule mod_headers.c>
