@@ -383,19 +383,24 @@ final class SeoHelper
      * @param list<string> $labels
      * @param list<int> $values
      * @param ?list<bool> $available
-     * @return list<array{rank: int, label: string, count: int}>
+     * @return list<array{rank: int, label: string, count: ?int}>
      */
-    public static function normalizeSeriesEntries(array $labels, array $values, ?array $available = null): array
-    {
+    public static function normalizeSeriesEntries(
+        array $labels,
+        array $values,
+        ?array $available = null,
+        bool $includeMissing = false
+    ): array {
         $entries = [];
         foreach ($labels as $idx => $label) {
-            if ($available !== null && !($available[$idx] ?? false)) {
+            $hasValue = $available === null || ($available[$idx] ?? false);
+            if (!$hasValue && !$includeMissing) {
                 continue;
             }
             $entries[] = [
                 'rank' => count($entries) + 1,
                 'label' => (string) $label,
-                'count' => (int) ($values[$idx] ?? 0),
+                'count' => $hasValue ? (int) ($values[$idx] ?? 0) : null,
             ];
         }
 
@@ -403,11 +408,11 @@ final class SeoHelper
     }
 
     /**
-     * @param list<array{rank: int, label: string, count: int}> $entries
+     * @param list<array{rank: int, label: string, count: ?int}> $entries
      */
     public static function renderRankingRowsHtml(
         array $entries,
-        int $totalSum,
+        ?int $totalSum,
         string $emptyMessage
     ): string {
         if ($entries === []) {
@@ -421,22 +426,25 @@ final class SeoHelper
             $rank = (int) $entry['rank'];
             $rankMarkup = $rank > 0 ? '#' . $rank : '&mdash;';
             $label = (string) $entry['label'];
-            $count = (int) $entry['count'];
-
-            $pct = $totalSum > 0 ? ($count / $totalSum) * 100.0 : 0.0;
-            $clampedPct = min(100.0, max(0.0, $pct));
-            $pctFormatted = number_format($pct, 1, '.', '') . '%';
-            $widthFormatted = number_format($clampedPct, 1, '.', '') . '%';
-            $countFormatted = number_format($count, 0, '.', ',');
+            $count = $entry['count'];
+            $countFormatted = $count !== null ? number_format($count, 0, '.', ',') : '–';
             $labelMarkup = '<span>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span>';
+
+            $shareMarkup = '–';
+            if ($totalSum !== null && $count !== null) {
+                $pct = $totalSum > 0 ? ($count / $totalSum) * 100.0 : 0.0;
+                $pctFormatted = number_format($pct, 1, '.', '') . '%';
+                $widthFormatted = number_format(min(100.0, max(0.0, $pct)), 1, '.', '') . '%';
+                $shareMarkup = '<div class="sp-share-bar">'
+                    . '<div class="sp-share-track"><div class="sp-share-fill" style="width: ' . $widthFormatted . ';"></div></div>'
+                    . '<span class="small" style="min-width: 3.1rem; text-align: right; font-variant-numeric: tabular-nums;">' . $pctFormatted . '</span>'
+                    . '</div>';
+            }
 
             $html .= '<tr>'
                 . '<th scope="row"><span class="sp-badge-count me-2">' . $rankMarkup . '</span>' . $labelMarkup . '</th>'
                 . '<td class="text-end fw-semibold" style="font-variant-numeric: tabular-nums;">' . $countFormatted . '</td>'
-                . '<td><div class="sp-share-bar">'
-                . '<div class="sp-share-track"><div class="sp-share-fill" style="width: ' . $widthFormatted . ';"></div></div>'
-                . '<span class="small" style="min-width: 3.1rem; text-align: right; font-variant-numeric: tabular-nums;">' . $pctFormatted . '</span>'
-                . '</div></td>'
+                . '<td>' . $shareMarkup . '</td>'
                 . '</tr>';
         }
 

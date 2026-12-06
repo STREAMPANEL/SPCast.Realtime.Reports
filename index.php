@@ -5,8 +5,9 @@ require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/i18n.php';
 require_once __DIR__ . '/vendor/autoload.php';
 
-use App\ReportType;
+use App\AnalyticsService;
 use App\PublicReportFilter;
+use App\ReportType;
 use App\SecurityHeaders;
 use App\SeoHelper;
 
@@ -19,24 +20,19 @@ $initialType = $requestedStat ?? ReportType::Country;
 
 $requestedPeriod = $initialType->resolvePeriod($_GET['period'] ?? null);
 
-// Read cached realtime counts if available
-$warmInbound = 0;
-$warmOutbound = 0;
+$readFreshCount = static function (string $path): ?int {
+    $cached = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+    if (!is_array($cached) || !isset($cached['activeUsers'], $cached['timestamp'])) {
+        return null;
+    }
+
+    return AnalyticsService::isRealtimeFresh((int) $cached['timestamp']) ? (int) $cached['activeUsers'] : null;
+};
 $inCachePath = __DIR__ . '/cache/analytics_cache_in.json';
 $outCachePath = __DIR__ . '/cache/analytics_cache_out.json';
-if (is_file($inCachePath)) {
-    $decodedIn = json_decode((string) file_get_contents($inCachePath), true);
-    if (is_array($decodedIn) && isset($decodedIn['activeUsers'])) {
-        $warmInbound = (int) $decodedIn['activeUsers'];
-    }
-}
-if (is_file($outCachePath)) {
-    $decodedOut = json_decode((string) file_get_contents($outCachePath), true);
-    if (is_array($decodedOut) && isset($decodedOut['activeUsers'])) {
-        $warmOutbound = (int) $decodedOut['activeUsers'];
-    }
-}
-$warmNet = $warmInbound - $warmOutbound;
+$warmInbound = $readFreshCount($inCachePath);
+$warmOutbound = $readFreshCount($outCachePath);
+$warmNet = $warmInbound !== null && $warmOutbound !== null ? $warmInbound - $warmOutbound : null;
 
 $warmHubEntries = [];
 $warmHubTotal = 0;
@@ -112,7 +108,7 @@ $schemaGraph = SeoHelper::buildHomeSchemaGraph(
                         <span><?php echo htmlspecialchars(__('Incoming'), ENT_QUOTES, 'UTF-8'); ?> (30m)</span>
                         <i class="bi bi-box-arrow-in-right" style="color: var(--sp-accent);" aria-hidden="true"></i>
                     </div>
-                    <div class="sp-kpi-value" id="pulseInbound"><?php echo (int) $warmInbound; ?></div>
+                    <div class="sp-kpi-value" id="pulseInbound"><?php echo $warmInbound ?? '–'; ?></div>
                     <div class="sp-kpi-sub d-flex justify-content-between align-items-center">
                         <span><?php echo htmlspecialchars(__('Tuned in (last 30 min)'), ENT_QUOTES, 'UTF-8'); ?></span>
                         <a href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl('in.php', $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="text-decoration-none fw-semibold"><?php echo htmlspecialchars(__('Details'), ENT_QUOTES, 'UTF-8'); ?> &rarr;</a>
@@ -126,7 +122,7 @@ $schemaGraph = SeoHelper::buildHomeSchemaGraph(
                         <span><?php echo htmlspecialchars(__('Outgoing'), ENT_QUOTES, 'UTF-8'); ?> (30m)</span>
                         <i class="bi bi-box-arrow-right" style="color: var(--sp-accent-secondary);" aria-hidden="true"></i>
                     </div>
-                    <div class="sp-kpi-value" id="pulseOutbound"><?php echo (int) $warmOutbound; ?></div>
+                    <div class="sp-kpi-value" id="pulseOutbound"><?php echo $warmOutbound ?? '–'; ?></div>
                     <div class="sp-kpi-sub d-flex justify-content-between align-items-center">
                         <span><?php echo htmlspecialchars(__('Tuned out (last 30 min)'), ENT_QUOTES, 'UTF-8'); ?></span>
                         <a href="<?php echo htmlspecialchars(SeoHelper::localizeRelativeUrl('out.php', $activeLang), ENT_QUOTES, 'UTF-8'); ?>" class="text-decoration-none fw-semibold"><?php echo htmlspecialchars(__('Details'), ENT_QUOTES, 'UTF-8'); ?> &rarr;</a>
@@ -140,7 +136,7 @@ $schemaGraph = SeoHelper::buildHomeSchemaGraph(
                         <span><?php echo htmlspecialchars(__('Net Stream Flow'), ENT_QUOTES, 'UTF-8'); ?></span>
                         <i class="bi bi-activity" style="color: var(--sp-accent);" aria-hidden="true"></i>
                     </div>
-                    <div class="sp-kpi-value" id="pulseNetFlow"><?php echo ($warmNet > 0 ? '+' : '') . (int) $warmNet; ?></div>
+                    <div class="sp-kpi-value" id="pulseNetFlow"><?php echo $warmNet === null ? '–' : (($warmNet > 0 ? '+' : '') . $warmNet); ?></div>
                     <div class="sp-kpi-sub">
                         <span><?php echo htmlspecialchars(__('Balance of incoming vs. outgoing'), ENT_QUOTES, 'UTF-8'); ?></span>
                     </div>

@@ -30,8 +30,10 @@ $analyticsService = new AnalyticsService($analyticsClient, $logger);
 
 $inOutData = $analyticsService->getInOutReportData($type, $gaPropertyId, $cacheDir, 45);
 $activeUsers = $inOutData['activeUsers'];
+$realtimeTimestamp = $inOutData['timestamp'];
+$realtimeFresh = AnalyticsService::isRealtimeFresh($realtimeTimestamp);
 $peakToday = in_array(true, $inOutData['hourly']['available'], true) ? max($inOutData['hourly']['values']) : null;
-$sumWeekly = array_sum($inOutData['weekly']['values']);
+$sumWeekly = in_array(false, $inOutData['weekly']['available'], true) ? null : array_sum($inOutData['weekly']['values']);
 
 $activeLang = (string) ($current_lang ?? 'de');
 $baseCanonicalUrl = (string) $inoutConfig['canonicalUrl'];
@@ -46,7 +48,7 @@ $schemaGraph = SeoHelper::buildReportSchemaGraph(
     (string) $inoutConfig['headerDesc'],
     (string) $inoutConfig['keywords'],
     (string) $inoutConfig['cardTitle'],
-    (int) $activeUsers,
+    $realtimeFresh ? $activeUsers : null,
     [
         $cacheDir . "analytics_cache_{$type}.json",
         $cacheDir . "analytics_monthly_{$type}.json",
@@ -56,6 +58,7 @@ $schemaGraph = SeoHelper::buildReportSchemaGraph(
 $initialInOutPayload = [
     'type' => $type,
     'activeUsers' => $activeUsers,
+    'timestamp' => $realtimeTimestamp,
     'periods' => [
         'minutes' => [
             'label' => __('Last 30 Minutes'),
@@ -83,6 +86,7 @@ $initialInOutPayload = [
             'yAxisLabel' => __('Users'),
             'labels' => $inOutData['weekly']['labels'],
             'values' => $inOutData['weekly']['values'],
+            'available' => $inOutData['weekly']['available'],
         ],
         'monthly' => [
             'label' => __('Last 30 Days'),
@@ -91,11 +95,20 @@ $initialInOutPayload = [
             'yAxisLabel' => __('Users'),
             'labels' => $inOutData['monthly']['labels'],
             'values' => $inOutData['monthly']['values'],
+            'available' => $inOutData['monthly']['available'],
         ],
     ],
 ];
 $initialSeries = $initialInOutPayload['periods'][$initialPeriod];
-$initialEntries = SeoHelper::normalizeSeriesEntries($initialSeries['labels'], $initialSeries['values'], $initialSeries['available'] ?? null);
+$initialEntries = SeoHelper::normalizeSeriesEntries(
+    $initialSeries['labels'],
+    $initialSeries['values'],
+    $initialSeries['available'],
+    in_array($initialPeriod, ['weekly', 'monthly'], true)
+);
+$initialCounts = array_column($initialEntries, 'count');
+$initialTotal = in_array(null, $initialCounts, true) ? null : array_sum($initialCounts);
+$showRealtimeStatus = !$realtimeFresh && $realtimeTimestamp > 0;
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo htmlspecialchars($activeLang, ENT_QUOTES, 'UTF-8'); ?>">
@@ -149,10 +162,15 @@ $initialEntries = SeoHelper::normalizeSeriesEntries($initialSeries['labels'], $i
                 <div class="sp-kpi-card sp-card-accent">
                     <div class="sp-kpi-label">
                         <span><?php echo htmlspecialchars((string) $inoutConfig['cardTitle'], ENT_QUOTES, 'UTF-8'); ?></span>
-                        <span class="sp-live-dot" aria-hidden="true"></span>
+                        <span id="inoutLiveIndicator" class="sp-live-dot<?php echo $realtimeFresh ? '' : ' d-none'; ?>" aria-hidden="true"></span>
                     </div>
-                    <div class="sp-kpi-value" id="activeUsers"><?php echo (int) $activeUsers; ?></div>
+                    <div class="sp-kpi-value" id="activeUsers"><?php echo $realtimeTimestamp > 0 ? $activeUsers : '–'; ?></div>
                     <div class="sp-kpi-sub"><?php echo htmlspecialchars((string) $inoutConfig['cardDesc'], ENT_QUOTES, 'UTF-8'); ?></div>
+                    <div id="inoutRealtimeStatus" role="status" class="sp-kpi-sub<?php echo $showRealtimeStatus ? '' : ' d-none'; ?>"><?php
+                        if ($showRealtimeStatus) {
+                            echo htmlspecialchars(__('Last available data'), ENT_QUOTES, 'UTF-8') . ' · ' . date('d.m.Y H:i', $realtimeTimestamp);
+                        }
+                    ?></div>
                 </div>
             </div>
             <div class="col-md-4">
@@ -171,7 +189,7 @@ $initialEntries = SeoHelper::normalizeSeriesEntries($initialSeries['labels'], $i
                         <span><?php echo htmlspecialchars(__('Last 7 Days Total'), ENT_QUOTES, 'UTF-8'); ?></span>
                         <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
                     </div>
-                    <div class="sp-kpi-value" id="inoutWeeklyTotal"><?php echo (int) $sumWeekly; ?></div>
+                    <div class="sp-kpi-value" id="inoutWeeklyTotal"><?php echo $sumWeekly ?? '–'; ?></div>
                     <div class="sp-kpi-sub"><?php echo htmlspecialchars(__('Cumulative active users (7 days)'), ENT_QUOTES, 'UTF-8'); ?></div>
                 </div>
             </div>
@@ -216,7 +234,7 @@ $initialEntries = SeoHelper::normalizeSeriesEntries($initialSeries['labels'], $i
                             <tbody id="standaloneInOutBody"><?php
                                 echo SeoHelper::renderRankingRowsHtml(
                                     $initialEntries,
-                                    (int) array_sum(array_column($initialEntries, 'count')),
+                                    $initialTotal,
                                     __('No statistics available for the selected period yet.')
                                 );
                             ?></tbody>

@@ -202,6 +202,7 @@ class ApiController
                             'yAxisLabel' => $tr('Users'),
                             'labels' => $inOutData['weekly']['labels'],
                             'values' => $inOutData['weekly']['values'],
+                            'available' => $inOutData['weekly']['available'],
                         ],
                         'monthly' => [
                             'label' => $tr('Last 30 Days'),
@@ -210,6 +211,7 @@ class ApiController
                             'yAxisLabel' => $tr('Users'),
                             'labels' => $inOutData['monthly']['labels'],
                             'values' => $inOutData['monthly']['values'],
+                            'available' => $inOutData['monthly']['available'],
                         ],
                     ],
                 ],

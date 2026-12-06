@@ -7,12 +7,18 @@ use Throwable;
 
 class AnalyticsService
 {
+    private const DAILY_REPORT_TTL = 3600;
     private const HOURLY_REPORT_TTL = 900;
 
     public function __construct(
         private readonly \Google_Service_AnalyticsData $analytics,
         private readonly Logger $logger
     ) {
+    }
+
+    public static function isRealtimeFresh(int $timestamp): bool
+    {
+        return $timestamp > 0 && $timestamp >= time() - 90;
     }
 
     /**
@@ -54,6 +60,7 @@ class AnalyticsService
                 'dimensions' => [
                     ['name' => $dimension],
                 ],
+                'keepEmptyRows' => true,
             ]);
 
             return $this->analytics->properties->runReport($propertyId, $body);
@@ -307,8 +314,8 @@ class AnalyticsService
      *   timestamp: int,
      *   hourly: array{labels: list<string>, values: list<int>, available: list<bool>, usesRealtimeSamples: bool},
      *   minutes: array{labels: list<string>, values: list<int>, available: list<bool>, updatedAt: ?int},
-     *   weekly: array{labels: list<string>, values: list<int>},
-     *   monthly: array{labels: list<string>, values: list<int>}
+     *   weekly: array{labels: list<string>, values: list<int>, available: list<bool>},
+     *   monthly: array{labels: list<string>, values: list<int>, available: list<bool>}
      * }
      */
     public function getInOutReportData(
@@ -360,28 +367,31 @@ class AnalyticsService
             $minuteValues[] = (int) ($minutesMap[$m] ?? $minutesMap[(string) $m] ?? 0);
         }
 
+        $today = new \DateTimeImmutable('today');
+        $secondsSinceMidnight = max(1, time() - $today->getTimestamp());
+        $dailyTtl = min(self::DAILY_REPORT_TTL, $secondsSinceMidnight);
+
         $weeklyFile = $normalizedDir . "analytics_weekly_{$normalizedType}.json";
         $weeklyRaw = $this->getCachedData(
             $weeklyFile,
             fn (): ?array => $this->extractDailyActiveUsers($this->getWeeklyReport($propertyId)),
-            86400
+            $dailyTtl
         ) ?? [];
 
         $monthlyFile = $normalizedDir . "analytics_monthly_{$normalizedType}.json";
         $monthlyRaw = $this->getCachedData(
             $monthlyFile,
             fn (): ?array => $this->extractDailyActiveUsers($this->getMonthlyReport($propertyId)),
-            86400
+            $dailyTtl
         ) ?? [];
 
-        $today = new \DateTimeImmutable('today');
         $reportDate = $today->format('Y-m-d');
         $hourlyReport = $this->getCachedData(
             $normalizedDir . "analytics_hourly_{$normalizedType}.json",
             fn (): ?array => $this->extractDailyActiveUsers(
                 $this->getActiveUsersReport($propertyId, $reportDate, $reportDate, 'dateHour')
             ),
-            max(1, min(self::HOURLY_REPORT_TTL, time() - $today->getTimestamp()))
+            min(self::HOURLY_REPORT_TTL, $secondsSinceMidnight)
         ) ?? [];
 
         $dayKey = $today->format('Ymd');
@@ -422,13 +432,14 @@ class AnalyticsService
                 'available' => array_fill(0, count($minuteLabels), $minutesMap !== null),
                 'updatedAt' => is_int($minutesUpdatedAt) ? $minutesUpdatedAt : null,
             ],
-            'weekly' => $this->buildDateSeries(7, $weeklyRaw),
-            'monthly' => $this->buildDateSeries(30, $monthlyRaw),
+            'weekly' => $this->buildDateSeries($today, 7, $weeklyRaw),
+            'monthly' => $this->buildDateSeries($today, 30, $monthlyRaw),
         ];
     }
 
     /**
-     * @return array{inbound: int, outbound: int, netFlow: int, timestamp: int, ttl: int}
+     * @return array{inbound: int, outbound: int, netFlow: int, timestamp: int, inboundTimestamp: int,
+     *   outboundTimestamp: int, ttl: int}
      */
     public function getLivePulseSummary(
         string $inboundPropertyId,
@@ -445,6 +456,8 @@ class AnalyticsService
             'outbound' => $out['activeUsers'],
             'netFlow' => $in['activeUsers'] - $out['activeUsers'],
             'timestamp' => max($in['timestamp'], $out['timestamp']),
+            'inboundTimestamp' => $in['timestamp'],
+            'outboundTimestamp' => $out['timestamp'],
             'ttl' => $ttl,
         ];
     }
@@ -505,7 +518,7 @@ class AnalyticsService
 
         return [
             'activeUsers' => (int) ($data['activeUsers'] ?? 0),
-            'timestamp' => (int) ($data['timestamp'] ?? time()),
+            'timestamp' => (int) ($data['timestamp'] ?? 0),
             'hours' => $hours,
         ];
     }
@@ -575,23 +588,26 @@ class AnalyticsService
     }
 
     /**
-     * @param array<string, mixed> $dateMap
-     * @return array{labels: list<string>, values: list<int>}
+     * @param array<int|string, int> $dateMap
+     * @return array{labels: list<string>, values: list<int>, available: list<bool>}
      */
-    private function buildDateSeries(int $days, array $dateMap): array
+    private function buildDateSeries(\DateTimeImmutable $today, int $days, array $dateMap): array
     {
         $labels = [];
         $values = [];
+        $available = [];
         for ($i = $days; $i > 0; $i--) {
-            $timestamp = strtotime("-{$i} days");
-            $key = date('Ymd', $timestamp);
-            $labels[] = date('d.m', $timestamp);
+            $date = $today->modify("-{$i} days");
+            $key = $date->format('Ymd');
+            $labels[] = $date->format('d.m');
             $values[] = (int) ($dateMap[$key] ?? 0);
+            $available[] = isset($dateMap[$key]);
         }
 
         return [
             'labels' => $labels,
             'values' => $values,
+            'available' => $available,
         ];
     }
 }

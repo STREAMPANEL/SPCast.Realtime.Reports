@@ -354,6 +354,7 @@
                     pointRadius: 3,
                     pointHoverRadius: 5,
                     fill: true,
+                    spanGaps: false,
                     tension: 0.28,
                     borderWidth: 2
                 }]
@@ -773,30 +774,34 @@
             var tdCount = document.createElement("td");
             tdCount.className = "text-end fw-semibold";
             tdCount.style.fontVariantNumeric = "tabular-nums";
-            tdCount.textContent = Number(entry.count).toLocaleString();
+            tdCount.textContent = entry.count === null ? "–" : Number(entry.count).toLocaleString();
 
-            var pct = totalSum > 0 ? (entry.count / totalSum) * 100 : 0;
             var tdShare = document.createElement("td");
-            var shareWrap = document.createElement("div");
-            shareWrap.className = "sp-share-bar";
+            if (totalSum === null || entry.count === null) {
+                tdShare.textContent = "–";
+            } else {
+                var pct = totalSum > 0 ? (entry.count / totalSum) * 100 : 0;
+                var shareWrap = document.createElement("div");
+                shareWrap.className = "sp-share-bar";
 
-            var track = document.createElement("div");
-            track.className = "sp-share-track";
-            var fill = document.createElement("div");
-            fill.className = "sp-share-fill";
-            fill.style.width = Math.min(100, Math.max(0, pct)).toFixed(1) + "%";
-            track.appendChild(fill);
+                var track = document.createElement("div");
+                track.className = "sp-share-track";
+                var fill = document.createElement("div");
+                fill.className = "sp-share-fill";
+                fill.style.width = Math.min(100, Math.max(0, pct)).toFixed(1) + "%";
+                track.appendChild(fill);
 
-            var pctLabel = document.createElement("span");
-            pctLabel.className = "small";
-            pctLabel.style.minWidth = "3.1rem";
-            pctLabel.style.textAlign = "right";
-            pctLabel.style.fontVariantNumeric = "tabular-nums";
-            pctLabel.textContent = pct.toFixed(1) + "%";
+                var pctLabel = document.createElement("span");
+                pctLabel.className = "small";
+                pctLabel.style.minWidth = "3.1rem";
+                pctLabel.style.textAlign = "right";
+                pctLabel.style.fontVariantNumeric = "tabular-nums";
+                pctLabel.textContent = pct.toFixed(1) + "%";
 
-            shareWrap.appendChild(track);
-            shareWrap.appendChild(pctLabel);
-            tdShare.appendChild(shareWrap);
+                shareWrap.appendChild(track);
+                shareWrap.appendChild(pctLabel);
+                tdShare.appendChild(shareWrap);
+            }
 
             tr.appendChild(th);
             tr.appendChild(tdCount);
@@ -847,30 +852,36 @@
         };
     }
 
-    function getTimeSeriesView(period) {
+    function getTimeSeriesView(period, includeMissing) {
         var labels = period ? period.labels || [] : [];
         var counts = period ? period.values || [] : [];
         var entries = [];
         var total = 0;
         var peak = null;
         var values = labels.map(function (label, index) {
-            if (period.available && !period.available[index]) return null;
+            var hasValue = !period.available || period.available[index];
+            if (!hasValue && !includeMissing) return null;
 
-            var count = Number(counts[index] || 0);
+            var count = hasValue ? Number(counts[index] || 0) : null;
             entries.push({ rank: entries.length + 1, label: String(label), count: count });
-            total += count;
-            peak = peak === null ? count : Math.max(peak, count);
+            if (count !== null) {
+                total += count;
+                peak = peak === null ? count : Math.max(peak, count);
+            }
             return count;
         });
+        if (includeMissing && values.includes(null)) total = null;
 
         return { labels: labels, values: values, entries: entries, total: total, peak: peak };
     }
 
-    function showSeriesFreshness(message, period) {
-        if (!message) return;
+    function isRealtimeFresh(timestamp) {
+        return Number.isFinite(timestamp) && timestamp > 0 && Date.now() - timestamp * 1000 <= 90 * 1000;
+    }
 
-        var timestamp = period && period.updatedAt;
-        var stale = Number.isFinite(timestamp) && timestamp > 0 && Date.now() - timestamp * 1000 > 90 * 1000;
+    function showRealtimeStatus(message, timestamp) {
+        if (!message) return;
+        var stale = Number.isFinite(timestamp) && timestamp > 0 && !isRealtimeFresh(timestamp);
         message.classList.toggle("d-none", !stale);
         message.textContent = stale ? i18n.lastAvailableData + " · " + new Date(timestamp * 1000).toLocaleString() : "";
     }
@@ -1016,11 +1027,13 @@
             var inEl = document.getElementById("pulseInbound");
             var outEl = document.getElementById("pulseOutbound");
             var netEl = document.getElementById("pulseNetFlow");
-            if (inEl) inEl.textContent = Number(pulse.inbound || 0).toLocaleString();
-            if (outEl) outEl.textContent = Number(pulse.outbound || 0).toLocaleString();
+            var inboundFresh = isRealtimeFresh(pulse.inboundTimestamp);
+            var outboundFresh = isRealtimeFresh(pulse.outboundTimestamp);
+            if (inEl) inEl.textContent = inboundFresh ? Number(pulse.inbound).toLocaleString() : "–";
+            if (outEl) outEl.textContent = outboundFresh ? Number(pulse.outbound).toLocaleString() : "–";
             if (netEl) {
                 var net = Number(pulse.netFlow || 0);
-                netEl.textContent = (net > 0 ? "+" : "") + net.toLocaleString();
+                netEl.textContent = inboundFresh && outboundFresh ? (net > 0 ? "+" : "") + net.toLocaleString() : "–";
             }
         }
 
@@ -1136,14 +1149,14 @@
                 }
 
                 var pData = payload.periods[activePeriod] || payload.periods.minutes || payload.periods.realtime || {};
-                var series = getTimeSeriesView(pData);
+                var series = getTimeSeriesView(pData, activePeriod === "weekly" || activePeriod === "monthly");
                 var peak = getTimeSeriesView(payload.periods.realtime).peak;
-                showSeriesFreshness(seriesFreshness, pData);
+                showRealtimeStatus(seriesFreshness, pData.updatedAt);
 
                 if (stat1Label) stat1Label.textContent = payload.title + " (30m)";
-                if (stat1Val) stat1Val.textContent = Number(payload.activeUsers || 0).toLocaleString();
+                if (stat1Val) stat1Val.textContent = isRealtimeFresh(payload.timestamp) ? Number(payload.activeUsers).toLocaleString() : "–";
                 if (stat2Label) stat2Label.textContent = pData.label;
-                if (stat2Val) stat2Val.textContent = series.entries.length > 0 ? series.total.toLocaleString() : "–";
+                if (stat2Val) stat2Val.textContent = series.peak !== null && series.total !== null ? series.total.toLocaleString() : "–";
                 if (stat3Label) stat3Label.textContent = i18n.peakToday;
                 if (stat3Val) stat3Val.textContent = peak === null ? "–" : peak.toLocaleString();
                 if (col1Header) col1Header.textContent = pData.xAxisLabel || i18n.value;
@@ -1151,9 +1164,9 @@
 
                 renderRankingRows(rankingBody, series.entries, series.total, null, filterQuery);
                 emptyMessage.textContent = i18n.noData;
-                emptyBox.classList.toggle("d-none", series.entries.length > 0);
-                canvas.classList.toggle("d-none", series.entries.length === 0);
-                if (series.entries.length === 0) return;
+                emptyBox.classList.toggle("d-none", series.peak !== null);
+                canvas.classList.toggle("d-none", series.peak === null);
+                if (series.peak === null) return;
 
                 chartInstance = createSpLineChart(
                     canvas.getContext("2d"),
@@ -1167,7 +1180,7 @@
                 return;
             }
 
-            showSeriesFreshness(seriesFreshness, null);
+            showRealtimeStatus(seriesFreshness, null);
             if (dimControls) {
                 dimControls.querySelectorAll("[data-scale-mode], [data-limit-mode]").forEach(function (b) {
                     b.parentElement.classList.remove("d-none");
@@ -1541,6 +1554,8 @@
         var canvas = document.getElementById("standaloneInOutChart");
         var emptyBox = document.getElementById("standaloneInOutEmpty");
         var seriesFreshness = document.getElementById("standaloneInOutStale");
+        var realtimeStatus = document.getElementById("inoutRealtimeStatus");
+        var liveIndicator = document.getElementById("inoutLiveIndicator");
         var tbody = document.getElementById("standaloneInOutBody");
         var timeHeader = document.getElementById("inoutTimeColHeader");
 
@@ -1556,15 +1571,17 @@
             var weeklyEl = document.getElementById("inoutWeeklyTotal");
 
             if (activeUsersEl) {
-                activeUsersEl.textContent = Number(payload.activeUsers || 0).toLocaleString();
+                activeUsersEl.textContent = payload.timestamp > 0 ? Number(payload.activeUsers).toLocaleString() : "–";
             }
+            showRealtimeStatus(realtimeStatus, payload.timestamp);
+            if (liveIndicator) liveIndicator.classList.toggle("d-none", !isRealtimeFresh(payload.timestamp));
             if (peakEl) {
                 var peak = getTimeSeriesView(payload.periods.realtime).peak;
                 peakEl.textContent = peak === null ? "–" : peak.toLocaleString();
             }
-            if (weeklyEl && payload.periods.weekly && Array.isArray(payload.periods.weekly.values)) {
-                var wSum = payload.periods.weekly.values.reduce(function (s, v) { return s + Number(v || 0); }, 0);
-                weeklyEl.textContent = wSum.toLocaleString();
+            if (weeklyEl) {
+                var week = getTimeSeriesView(payload.periods.weekly, true);
+                weeklyEl.textContent = week.peak !== null && week.total !== null ? week.total.toLocaleString() : "–";
             }
 
             var pData = payload.periods[activePeriod] || payload.periods.minutes || payload.periods.realtime;
@@ -1574,12 +1591,12 @@
                 timeHeader.textContent = pData.xAxisLabel;
             }
 
-            var series = getTimeSeriesView(pData);
-            showSeriesFreshness(seriesFreshness, pData);
+            var series = getTimeSeriesView(pData, activePeriod === "weekly" || activePeriod === "monthly");
+            showRealtimeStatus(seriesFreshness, pData.updatedAt);
             renderRankingRows(tbody, series.entries, series.total, null, "");
-            if (emptyBox) emptyBox.classList.toggle("d-none", series.entries.length > 0);
-            canvas.classList.toggle("d-none", series.entries.length === 0);
-            if (series.entries.length === 0) return;
+            if (emptyBox) emptyBox.classList.toggle("d-none", series.peak !== null);
+            canvas.classList.toggle("d-none", series.peak === null);
+            if (series.peak === null) return;
 
             chartInstance = createSpLineChart(
                 canvas.getContext("2d"),
@@ -1618,6 +1635,7 @@
                 .then(function (res) {
                     if (res && res.ok && res.periods) {
                         payload.activeUsers = res.activeUsers;
+                        payload.timestamp = res.timestamp;
                         payload.periods = res.periods;
                         renderCurrent();
                     }
